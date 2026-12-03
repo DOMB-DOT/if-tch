@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v41';
+var APP_VER = 'IF-TCH v42';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -2051,7 +2051,7 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
                 <button onclick="lotTomarFoto(2)" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Foto 2</button>
               </div>
             </div>
-            <div style="font-size:11px;color:var(--gris);margin-top:6px;">Las fotos necesitan señal. El conteo no.</div>
+            <div style="font-size:11px;color:var(--gris);margin-top:6px;">Las fotos se suben solas, aunque no haya señal.</div>
           </div>
 
           <div style="border-top:1px solid #e6ecf5;margin-top:14px;padding-top:12px;">
@@ -2667,8 +2667,16 @@ function fillSel(id,arr,blank=false){
   el.innerHTML=(blank?'<option value="">Sin cambio</option>':'<option value="">-- Seleccionar --</option>')
     +arr.map(a=>`<option value="${a}">${a}</option>`).join('');
 }
-function setLoad(t='Procesando...'){$('loadTxt').textContent=t;$('overlay').classList.remove('off');}
-function hideLoad(){$('overlay').classList.add('off');}
+var _loadTimer=null;
+function setLoad(t='Procesando...'){
+  $('loadTxt').textContent=t;$('overlay').classList.remove('off');
+  if(_loadTimer) clearTimeout(_loadTimer);
+  _loadTimer=setTimeout(function(){
+    $('overlay').classList.add('off');
+    if(typeof toast==='function') toast('El servidor no contesto. Vuelve a intentar.','err');
+  },25000);
+}
+function hideLoad(){ if(_loadTimer){clearTimeout(_loadTimer);_loadTimer=null;} $('overlay').classList.add('off');}
 function toast(msg,tipo='info'){
   const el=$('toast'); el.textContent=msg;
   el.style.background=tipo==='ok'?'#1a7a3f':tipo==='err'?'#c0392b':'#1F4E79';
@@ -3322,7 +3330,6 @@ function lotBuscarNuevos(){
 function lotTomarFoto(num){
   var l = LOTES.actual;
   if (!l) return;
-  if (!navigator.onLine) { toast('⚠️ Las fotos del lote necesitan señal', 'err'); return; }
   var id = 'lot_foto_input_' + num;
   var inp = document.getElementById(id);
   if (!inp) {
@@ -3334,7 +3341,8 @@ function lotTomarFoto(num){
   inp.onchange = function(){
     var f = inp.files && inp.files[0];
     if (!f) return;
-    setLoad('Subiendo foto...');
+    var prev = $('lot-f-prev' + num);
+    if (prev) prev.innerHTML = '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 en cola</span>';
     _lotEncoger(f, function(b64){
       var cuerpo = {
         accion: 'fotosLote', idLote: l.id,
@@ -3342,16 +3350,12 @@ function lotTomarFoto(num){
         noTienda: localStorage.getItem('grinc_noTienda') || '',
         nombreTienda: localStorage.getItem('grinc_nombreTienda') || ''
       };
-      _enviarFotosPOST(cuerpo)
-        .then(function(j){
-          hideLoad();
-          if (j && j.ok && j.r && j.r.ok) {
-            if (num === 1) l.foto1 = j.r.urls[0] || ''; else l.foto2 = j.r.urls[j.r.urls.length-1] || '';
-            _lotPintarFotos(l); _lotGuardarCache();
-            toast('✅ Foto ' + num + ' subida', 'ok');
-          } else toast('⚠️ No se subió la foto', 'err');
-        })
-        ['catch'](function(){ hideLoad(); toast('⚠️ No se subió la foto', 'err'); });
+      ColaFotos.agregar(cuerpo, function(){
+        _fotosPend++;
+        setTimeout(procesaColaFotos, 200);
+        if (typeof _pintaEstadoCola === 'function') _pintaEstadoCola();
+        toast('\u2705 Foto ' + num + ' en cola \u00b7 sube sola', 'ok');
+      });
     });
     inp.value = '';
   };
