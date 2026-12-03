@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v43';
+var APP_VER = 'IF-TCH v47';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -146,7 +146,7 @@ window.addEventListener('online', procesaColaFotos);
     + 'getAltasDisponibles,asociarBdcConAlta,getHistorialAsociaciones,guardarPendienteSheet,getPendientes,'
     + 'eliminarPendienteSheet,getBdcPorSupranum,getBdcsDisponiblesViewer,ordenarCargaValidacion,borrarDatosValidacion,'
     + 'guardarPausa,getPausasHoy,'
-    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,sembrarLotes,'
+    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,sembrarLotes,guardarDatosLote,getDatosLote,'
     + 'renombrarFotosPendientes,anunciarMasiva,getSesionesMasiva,cerrarSesionMasiva,limpiarMarcasDuplicados,guardarLote,getBaseCompleta,getHistorialDuplicados,urlDescarga,contarArchivos,meterFaltantesEnValidacion,pintarPostCierre';
   var FN = LISTA.split(',');
   var seq = 0;
@@ -2015,7 +2015,37 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
             <div class="campo-wrap"><div class="campo-lbl">INV ANT</div>
               <input type="text" id="lot-f-invant" class="campo-edit" placeholder="Anterior..."></div>
           </div>
-          <button onclick="lotGuardarEtiqueta()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;">Guardar etiqueta</button>
+          <div class="campo-wrap"><div class="campo-lbl">Descripción <span class="req">*</span></div>
+            <input type="text" id="lot-f-desc-edit" class="campo-edit" placeholder="Descripción..."
+              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+          <div class="campos-2">
+            <div class="campo-wrap"><div class="campo-lbl">Marca</div>
+              <input type="text" id="lot-f-marca" class="campo-edit" placeholder="S/MCA"></div>
+            <div class="campo-wrap"><div class="campo-lbl">Modelo</div>
+              <input type="text" id="lot-f-modelo" class="campo-edit" placeholder="S/MOD"></div>
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Serie</div>
+            <input type="text" id="lot-f-serie" class="campo-edit" placeholder="S/SER" list="lot-serie-opts">
+            <datalist id="lot-serie-opts"><option value="S/SER"></option></datalist></div>
+          <div class="campo-wrap"><div class="campo-lbl">Color</div>
+            <input type="text" id="lot-f-color" class="campo-edit" placeholder="Color..."></div>
+          <div class="campos-2">
+            <div class="campo-wrap"><div class="campo-lbl">Alto</div><input type="text" id="lot-f-alto" class="campo-edit"></div>
+            <div class="campo-wrap"><div class="campo-lbl">Ancho</div><input type="text" id="lot-f-ancho" class="campo-edit"></div>
+            <div class="campo-wrap"><div class="campo-lbl">Largo</div><input type="text" id="lot-f-largo" class="campo-edit"></div>
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Ubicación del lote <span class="req">*</span></div>
+            <input type="text" id="lot-f-ubic" class="campo-edit" placeholder="Ubicación en IF BDC..."
+              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+          <div class="campo-wrap"><div class="campo-lbl">Estado físico <span class="req">*</span></div>
+            <select id="lot-f-estado" class="campo-edit" onchange="lotEstadoHint()"></select>
+            <div id="lot-f-estadoHint" style="font-size:11px;color:var(--gris);margin-top:3px;"></div>
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Apreciación</div>
+            <select id="lot-f-apre" class="campo-edit"></select></div>
+          <div class="campo-wrap"><div class="campo-lbl">Observaciones</div>
+            <input type="text" id="lot-f-obs" class="campo-edit" placeholder="Opcional..."></div>
+          <button onclick="lotGuardarDatos()" style="width:100%;height:50px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:14px;">GUARDAR DATOS DEL LOTE</button>
 
           <div style="border-top:1px solid #e6ecf5;padding-top:12px;">
             <div class="campo-wrap"><div class="campo-lbl">Área donde estás contando <span class="req">*</span></div>
@@ -2299,7 +2329,7 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
   <div class="bottom-nav-scroll">
     <div class="bnav-track" id="bnavTrack">
       <button class="bnav-btn active" id="bn-areas"       onclick="goPage('areas')"><span class="ico">📍</span>Áreas</button>
-      <button class="bnav-btn"        id="bn-busqueda"    onclick="goPage('busqueda')"><span class="ico">🔍</span>Buscar</button>
+      <button class="bnav-btn"        id="bn-busqueda"    onclick="goPage('busqueda')"><span class="ico">🔍</span>Buscar BDC</button>
       <button class="bnav-btn"        id="bn-tarjeta"     onclick="goPage('tarjeta')"><span class="ico">🃏</span>Tarjeta</button>
       <button class="bnav-btn"        id="bn-altas"       onclick="goPage('altas')"><span class="ico">➕</span>Altas</button>
       <button class="bnav-btn"        id="bn-masiva"      onclick="goPage('masiva')"><span class="ico">⚡</span>Masiva</button>
@@ -3123,13 +3153,20 @@ function lotAbrir(id){
   $('lot-f-id').textContent = l.id + (String(l.status||'').toUpperCase()==='CERRADO' ? '  🔒 CERRADO' : '');
   $('lot-f-desc').textContent = l.descripcion || '';
   $('lot-f-sub').textContent = [l.marca, l.modelo, l.ubicOrigen].filter(function(x){ return x; }).join(' · ');
-  sv('lot-f-invact', l.invAct || '');
-  sv('lot-f-invant', l.invAnt || '');
+  _lotLlenarFormulario(l);
   sv('lot-f-area', (localStorage.getItem('grinc_ubicacion') || '').trim().toUpperCase());
   lotAreaCambio();
   _lotPintarAreas(l);
   _lotPintarFotos(l);
   window.scrollTo(0, 0);
+}
+
+function lotEstadoHint(){
+  var sel = $('lot-f-estado'), d = $('lot-f-estadoHint');
+  if (!sel || !d) return;
+  var v = String(sel.value || '');
+  var lab = (S.estadoLabels && S.estadoLabels[v]) ? S.estadoLabels[v] : '';
+  d.textContent = lab ? (v + ' = ' + lab) : '';
 }
 
 function lotAreaCambio(){
@@ -3162,6 +3199,94 @@ function _lotPintarFotos(l){
   var p1 = $('lot-f-prev1'), p2 = $('lot-f-prev2');
   if (p1) p1.innerHTML = l.foto1 ? '<a href="' + l.foto1 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 1</a>' : '📷';
   if (p2) p2.innerHTML = l.foto2 ? '<a href="' + l.foto2 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 2</a>' : '📷';
+}
+
+function _lotLlenarFormulario(l){
+  sv('lot-f-invact', l.invAct || '');
+  sv('lot-f-invant', l.invAnt || '');
+  sv('lot-f-desc-edit', l.descripcion || '');
+  sv('lot-f-marca',  l.marca || '');
+  sv('lot-f-modelo', l.modelo || '');
+  sv('lot-f-ubic',   l.ubicOrigen || '');
+  sv('lot-f-obs',    l.observacion || '');
+  var _se = $('lot-f-estado');
+  if (_se) {
+    if (!_se.options.length && S.cat && S.cat.estados) {
+      fillSel('lot-f-estado', S.cat.estados);
+      _se.insertBefore(new Option('\u2014 escoge \u2014',''), _se.firstChild);
+    }
+    _se.value = (l.estado === 0 || l.estado === '0') ? '0' : (l.estado || '');
+    lotEstadoHint();
+  }
+  var _sa = $('lot-f-apre');
+  if (_sa && !_sa.options.length && S.cat && S.cat.apreciaciones) {
+    fillSel('lot-f-apre', S.cat.apreciaciones);
+    _sa.insertBefore(new Option('',''), _sa.firstChild);
+  }
+  // serie, color, medidas y apreciacion viven en IF BDC
+  if (l._extra) { _lotPonerExtra(l._extra); return; }
+  sv('lot-f-serie',''); sv('lot-f-color',''); sv('lot-f-alto',''); sv('lot-f-ancho',''); sv('lot-f-largo','');
+  if (!navigator.onLine || !_redLibre()) return;
+  var idPide = l.id;
+  try {
+    var _r = google.script.run
+      .withSuccessHandler(function(res){
+        _soltarRed();
+        if (!res || !res.ok || !LOTES.actual || LOTES.actual.id !== idPide) return;
+        LOTES.actual._extra = res.datos;
+        _lotPonerExtra(res.datos);
+      })
+      .withFailureHandler(function(){ _soltarRed(); });
+    if (typeof _r.getDatosLote !== 'function') return;   // backend viejo: no pasa nada
+    _tomarRed();
+    _r.getDatosLote(idPide);
+  } catch(e) { _soltarRed(); }
+}
+
+function _lotPonerExtra(d){
+  if (!d) return;
+  sv('lot-f-serie', d.serie || '');
+  sv('lot-f-color', d.color || '');
+  sv('lot-f-alto',  d.alto || '');
+  sv('lot-f-ancho', d.ancho || '');
+  sv('lot-f-largo', d.largo || '');
+  if (d.apreciacion && $('lot-f-apre')) sv('lot-f-apre', d.apreciacion);
+  if (d.observaciones && !v('lot-f-obs')) sv('lot-f-obs', d.observaciones);
+}
+
+function lotGuardarDatos(){
+  var l = LOTES.actual;
+  if (!l) return;
+  var desc = (v('lot-f-desc-edit') || '').trim();
+  var ubic = (v('lot-f-ubic') || '').trim();
+  var est  = ($('lot-f-estado') ? String($('lot-f-estado').value || '') : '').trim();
+  if (!desc) { toast('\u26a0\ufe0f Falta la DESCRIPCI\u00d3N', 'err'); return; }
+  if (!ubic) { toast('\u26a0\ufe0f Falta la UBICACI\u00d3N del lote', 'err'); return; }
+  if (est === '') { toast('\u26a0\ufe0f Escoge el ESTADO F\u00cdSICO', 'err'); return; }
+  var data = {
+    descripcion: desc, ubicacion: ubic, estado: est,
+    invAct: (v('lot-f-invact')||'').trim(), invAnt: (v('lot-f-invant')||'').trim(),
+    marca:  (v('lot-f-marca')||'').trim(),  modelo: (v('lot-f-modelo')||'').trim(),
+    serie:  (v('lot-f-serie')||'').trim(),  color:  (v('lot-f-color')||'').trim(),
+    alto:   (v('lot-f-alto')||'').trim(),   ancho:  (v('lot-f-ancho')||'').trim(),
+    largo:  (v('lot-f-largo')||'').trim(),
+    observaciones: (v('lot-f-obs')||'').trim(),
+    apreciacion: ($('lot-f-apre') ? String($('lot-f-apre').value||'') : ''),
+    inventarista: _lotUsuario()
+  };
+  l.invAct = data.invAct; l.invAnt = data.invAnt; l.estado = est;
+  l.descripcion = desc; l.marca = data.marca; l.modelo = data.modelo;
+  l.ubicOrigen = ubic; l.observacion = data.observaciones;
+  l._extra = data;
+  $('lot-f-desc').textContent = desc;
+  $('lot-f-sub').textContent = [data.marca, data.modelo, ubic].filter(function(x){ return x; }).join(' \u00b7 ');
+  _lotGuardarCache();
+  var _hay = false;
+  try { _hay = (window.__API_FN && window.__API_FN.indexOf('guardarDatosLote') >= 0); } catch(e){}
+  if (!_hay) { alert('Falta actualizar el Apps Script.\n\nPega el bloque 8 y vuelve a implementar la version.'); return; }
+  encolarAccion('guardarDatosLote', [l.id, data, _lotFolio()], 'DATOS LOTE ' + l.id);
+  toast('\u2705 Datos guardados', 'ok');
+  if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
 }
 
 function lotCerrarFicha(){
@@ -3221,9 +3346,11 @@ function lotGuardarEtiqueta(){
   if (!ia) { toast('⚠️ Escribe la etiqueta', 'err'); return; }
   var ian = ($('lot-f-invant').value || '').trim();
   var usuario = _lotUsuario();
-  var estado = l.estado || '10';
+  var _sel = $('lot-f-estado');
+  var estado = _sel ? String(_sel.value || '').trim() : '';
+  if (estado === '') { toast('\u26a0\ufe0f Escoge el ESTADO F\u00cdSICO', 'err'); return; }
   var folio = _lotFolio();
-  l.invAct = ia; l.invAnt = ian;
+  l.invAct = ia; l.invAnt = ian; l.estado = estado;
   _lotGuardarCache();
   encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
   toast('\u2705 Etiqueta ' + ia + ' guardada', 'ok');
@@ -3690,6 +3817,7 @@ function _bloqueadoLocal(campo, texto){
 }
 
 function _pintarBusqueda(texto,qty,filtros){
+  S.ultTexto = texto; S.ultFiltros = filtros;
   var data=_filtrarLocal(texto,filtros);
   S.resultados=data.slice(0,qty); S.idx=0;
   $('foundLabel').textContent = data.length>qty ? qty+' de '+data.length : data.length+' encontrados';
@@ -4037,9 +4165,43 @@ function guardarCorreccion(){
     .guardarCorreccionDirecta(data);
 }
 
+function _buscarYaInventariados(){
+  var map={invAct:'invAct',serie:'serie',descripcion:'descripcion',invAnt:'invAnt',marca:'marca',modelo:'modelo',ubicacion:'ubicacion'};
+  var prop=map[S.campo]||'descripcion';
+  var q=(S.ultTexto||'').toLowerCase().trim();
+  var res=(S.cacheDatos||[]).filter(function(r){ return r.estado && String(r.estado).trim()!==''; });
+  if(q) res=res.filter(function(r){ return String(r[prop]||'').toLowerCase().indexOf(q)>=0; });
+  var f=S.ultFiltros||{};
+  Object.keys(f).forEach(function(k){
+    var val=(f[k]||'').trim(); if(!val) return;
+    var pr=map[k]||k;
+    res=res.filter(function(r){ return String(r[pr]||'').toLowerCase().indexOf(val.toLowerCase())>=0; });
+  });
+  return res.slice(0,30);
+}
+
+function abrirYaInventariado(i){
+  var l=_buscarYaInventariados();
+  if(l[i]) { renderMiniCard(l[i]); window.scrollTo(0,0); }
+}
+
 function renderLista(){
   const el=$('listaRes');
-  if(!S.resultados.length){ el.innerHTML='<div class="empty-state"><div class="empty-ico">🔍</div><div class="empty-txt">Sin resultados libres</div></div>'; return; }
+  if(!S.resultados.length){
+    var ya=_buscarYaInventariados();
+    if(ya.length){
+      el.innerHTML='<div style="background:#fff3cd;border-radius:9px;padding:9px 12px;margin-bottom:8px;font-size:12px;color:#856404;line-height:1.5;">'
+        +'No hay <b>libres</b>, pero hay <b>'+ya.length+'</b> ya inventariado(s) que coinciden. Toca uno para corregirlo.</div>'
+        + ya.map(function(r,i){ return '<div class="res-item" onclick="abrirYaInventariado('+i+')">'
+          +'<div class="res-desc">'+(r.descripcion||'(sin descripcion)')+'</div>'
+          +'<div class="res-meta">'+(r.invAct?'<span>EC: '+r.invAct+'</span>':'')+' '+(r.marca?'<span>· '+r.marca+'</span>':'')+' '+(r.modelo?'<span>'+r.modelo+'</span>':'')+'</div>'
+          +'<div class="res-meta">'+(r.ubicacion?'<span>📍 '+r.ubicacion+'</span>':'')
+          +'<span class="badge" style="background:#fde8e8;color:#c0392b;font-weight:800;">YA INVENTARIADO</span>'
+          +(r.usuarioCap?'<span>'+r.usuarioCap+'</span>':'')+'</div></div>'; }).join('');
+      return;
+    }
+    el.innerHTML='<div class="empty-state"><div class="empty-ico">🔍</div><div class="empty-txt">Sin resultados libres</div></div>'; return;
+  }
   el.innerHTML=S.resultados.map((r,i)=>`
     <div class="res-item" onclick="abrirTarjeta(${i})">
       <div class="res-desc">${r.descripcion||'(sin descripción)'}</div>
