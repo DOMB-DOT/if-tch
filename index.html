@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v39';
+var APP_VER = 'IF-TCH v40';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -146,6 +146,7 @@ window.addEventListener('online', procesaColaFotos);
     + 'getAltasDisponibles,asociarBdcConAlta,getHistorialAsociaciones,guardarPendienteSheet,getPendientes,'
     + 'eliminarPendienteSheet,getBdcPorSupranum,getBdcsDisponiblesViewer,ordenarCargaValidacion,borrarDatosValidacion,'
     + 'guardarPausa,getPausasHoy,'
+    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,'
     + 'renombrarFotosPendientes,anunciarMasiva,getSesionesMasiva,cerrarSesionMasiva,limpiarMarcasDuplicados,guardarLote,getBaseCompleta,getHistorialDuplicados,urlDescarga,contarArchivos,meterFaltantesEnValidacion,pintarPostCierre';
   var FN = LISTA.split(',');
   var seq = 0;
@@ -1976,6 +1977,125 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
   </div>
 
   <!-- ═══ PENDIENTES ═══ -->
+  <div class="page hidden" id="pg-lotes">
+
+    <!-- LISTA -->
+    <div id="lot-vista-lista">
+      <div class="card">
+        <div class="card-head">📦 Lotes</div>
+        <div class="card-body">
+          <div style="background:#EBF3FA;border-radius:9px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:#1F4E79;line-height:1.5;">
+            Cuenta el mismo lote en varias áreas. Los conteos <b>se suman</b>. Al cerrar, el total se escribe en IF BDC.
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Área donde estás contando <span class="req">*</span></div>
+            <input type="text" id="lot-area" class="campo-edit" placeholder="Área / zona..." autocomplete="off"
+              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();localStorage.setItem('grinc_ubicacion',this.value.trim());">
+          </div>
+          <input type="text" id="lot-filtro" class="campo-edit" placeholder="🔍 Filtrar por descripción o etiqueta..." oninput="pintarLotes()" style="margin-bottom:8px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+            <button onclick="cargarLotes(true)" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">Actualizar</button>
+            <button onclick="lotNuevoAbrir()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--verdeB);color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">+ Lote nuevo</button>
+          </div>
+        </div>
+      </div>
+      <div id="lot-lista"></div>
+    </div>
+
+    <!-- FICHA -->
+    <div id="lot-vista-ficha" style="display:none;">
+      <div class="card">
+        <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="lot-f-id">LOTE</span>
+          <button onclick="lotCerrarFicha()" style="background:var(--azul);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;">✕ VOLVER</button>
+        </div>
+        <div class="card-body">
+          <div id="lot-f-desc" style="font-size:15px;font-weight:700;color:#1F4E79;line-height:1.4;margin-bottom:4px;"></div>
+          <div id="lot-f-sub" style="font-size:12px;color:var(--gris);margin-bottom:12px;"></div>
+
+          <div class="campos-2">
+            <div class="campo-wrap"><div class="campo-lbl">INV ACT</div>
+              <input type="text" id="lot-f-invact" class="campo-edit" placeholder="Etiqueta..."></div>
+            <div class="campo-wrap"><div class="campo-lbl">INV ANT</div>
+              <input type="text" id="lot-f-invant" class="campo-edit" placeholder="Anterior..."></div>
+          </div>
+          <button onclick="lotGuardarEtiqueta()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;">Guardar etiqueta</button>
+
+          <div style="border-top:1px solid #e6ecf5;padding-top:12px;">
+            <div class="campo-lbl" style="margin-bottom:6px;">CUÁNTOS HAY EN <span id="lot-f-area" style="font-weight:800;">ESTA ÁREA</span></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <button onclick="lotSuma(-1)" style="flex-shrink:0;width:60px;height:60px;border:none;border-radius:12px;background:#c0392b;color:#fff;font-size:28px;font-weight:800;cursor:pointer;">−</button>
+              <input type="number" id="lot-f-cant" value="0" inputmode="numeric"
+                style="flex-grow:1;height:60px;text-align:center;font-size:30px;font-weight:800;color:#1F4E79;border:2px solid #dde4ef;border-radius:12px;width:100%;">
+              <button onclick="lotSuma(1)" style="flex-shrink:0;width:60px;height:60px;border:none;border-radius:12px;background:#28a745;color:#fff;font-size:28px;font-weight:800;cursor:pointer;">+</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;">
+              <button onclick="lotSuma(5)"  style="height:40px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">+5</button>
+              <button onclick="lotSuma(10)" style="height:40px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">+10</button>
+              <button onclick="lotSuma(0,true)" style="height:40px;border:none;border-radius:9px;background:var(--gris);color:#fff;font-size:13px;font-weight:700;cursor:pointer;">A CERO</button>
+            </div>
+            <button onclick="lotGuardarConteo()" style="width:100%;height:52px;border:none;border-radius:10px;background:var(--verdeB);color:#fff;font-size:15px;font-weight:800;cursor:pointer;">GUARDAR ESTE CONTEO</button>
+          </div>
+
+          <div id="lot-f-areas" style="margin-top:14px;"></div>
+
+          <div style="border-top:1px solid #e6ecf5;margin-top:14px;padding-top:12px;">
+            <div class="campo-lbl" style="margin-bottom:8px;">FOTOS DEL LOTE</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <div id="lot-f-prev1" style="height:100px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
+                <button onclick="lotTomarFoto(1)" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Foto 1</button>
+              </div>
+              <div>
+                <div id="lot-f-prev2" style="height:100px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
+                <button onclick="lotTomarFoto(2)" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Foto 2</button>
+              </div>
+            </div>
+            <div style="font-size:11px;color:var(--gris);margin-top:6px;">Las fotos necesitan señal. El conteo no.</div>
+          </div>
+
+          <div style="border-top:1px solid #e6ecf5;margin-top:14px;padding-top:12px;">
+            <div id="lot-f-total" style="font-size:14px;font-weight:800;color:#1F4E79;text-align:center;margin-bottom:10px;"></div>
+            <button id="lot-btn-cerrar" onclick="lotCerrarLote()" style="width:100%;height:48px;border:none;border-radius:10px;background:var(--azul);color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Cerrar lote y escribir el total</button>
+            <div style="font-size:11px;color:var(--gris);margin-top:6px;line-height:1.5;">Al cerrar, la descripción en IF BDC queda con el total real. Se puede reabrir.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOTE NUEVO -->
+    <div id="lot-vista-nuevo" style="display:none;">
+      <div class="card">
+        <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>➕ Lote nuevo</span>
+          <button onclick="lotNuevoCerrar()" style="background:var(--azul);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;">✕ VOLVER</button>
+        </div>
+        <div class="card-body">
+          <div style="background:#fff3cd;border-radius:9px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:#856404;">
+            Solo para lotes que <b>no venían</b> en IF BDC. Se agrega como ALTA.
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Descripción <span class="req">*</span></div>
+            <input type="text" id="lot-n-desc" class="campo-edit" placeholder="EXTINTORES DE POLVO..." 
+              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+          <div class="campos-2">
+            <div class="campo-wrap"><div class="campo-lbl">Marca</div><input type="text" id="lot-n-marca" class="campo-edit" placeholder="S/MCA"></div>
+            <div class="campo-wrap"><div class="campo-lbl">Modelo</div><input type="text" id="lot-n-modelo" class="campo-edit" placeholder="S/MOD"></div>
+          </div>
+          <div class="campo-wrap"><div class="campo-lbl">Ubicación <span class="req">*</span></div>
+            <input type="text" id="lot-n-ubic" class="campo-edit" placeholder="Área / zona..."
+              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+          <div class="campo-wrap"><div class="campo-lbl">Estado físico <span class="req">*</span></div>
+            <select id="lot-n-estado" class="campo-edit"></select></div>
+          <div class="campo-wrap"><div class="campo-lbl">Etiqueta (INV ACT)</div>
+            <input type="text" id="lot-n-invact" class="campo-edit" placeholder="Si ya le pegaste una..."></div>
+          <div class="campo-wrap"><div class="campo-lbl">Observación</div>
+            <input type="text" id="lot-n-obs" class="campo-edit" placeholder="Opcional..."></div>
+          <button onclick="lotCrearNuevo()" style="width:100%;height:52px;border:none;border-radius:10px;background:var(--verdeB);color:#fff;font-size:15px;font-weight:800;cursor:pointer;">CREAR LOTE</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
   <div class="page hidden" id="pg-pendientes">
     <div class="card">
       <div class="card-head">⏳ Registros Pendientes</div>
@@ -2181,6 +2301,7 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
       <button class="bnav-btn"        id="bn-tarjeta"     onclick="goPage('tarjeta')"><span class="ico">🃏</span>Tarjeta</button>
       <button class="bnav-btn"        id="bn-altas"       onclick="goPage('altas')"><span class="ico">➕</span>Altas</button>
       <button class="bnav-btn"        id="bn-masiva"      onclick="goPage('masiva')"><span class="ico">⚡</span>Masiva</button>
+      <button class="bnav-btn"        id="bn-lotes"       onclick="goPage('lotes')"><span class="ico">📦</span>Lotes</button>
       <button class="bnav-btn"        id="bn-pendientes"  onclick="goPage('pendientes')"><span class="ico">⏳</span>Pendientes</button>
       <button class="bnav-btn"        id="bn-registros"   onclick="goPage('registros')"><span class="ico">📋</span>Registros</button>
       <button class="bnav-btn"        id="bn-auditoria"   onclick="goPage('auditoria')"><span class="ico">🔊</span>Auditoría</button>
@@ -2563,7 +2684,7 @@ function goPage(name){
   if(name!=='tarjeta' && S.resultados.length && S.resultados[S.idx]){
     _guardarEstadoTarjeta();
   }
-  const allPages=['areas','busqueda','tarjeta','masiva','altas','asoc','pendientes','auditoria','dashboard','bdcfaltan','consulta','registros','validacion','etqrev','valfinal','bdcviewer','archivos'];
+  const allPages=['areas','busqueda','tarjeta','masiva','altas','asoc','pendientes','auditoria','dashboard','bdcfaltan','consulta','registros','validacion','etqrev','valfinal','bdcviewer','archivos','lotes'];
   allPages.forEach(p=>{ $('pg-'+p).classList.toggle('hidden',p!==name); });
   allPages.forEach(p=>{ const b=$('bn-'+p); if(b) b.classList.toggle('active',p===name); });
   const activeBtn=$('bn-'+name);
@@ -2579,6 +2700,7 @@ function goPage(name){
   if(name==='dashboard'){ loadDash(); if(_dashTimer) clearInterval(_dashTimer); _dashTimer=setInterval(loadDash,300000); } else { if(_dashTimer){ clearInterval(_dashTimer); _dashTimer=null; } }
   if(name==='tarjeta'&&S.resultados.length) renderTarjetaConEstado();
   if(name==='areas') cargarAreas();
+  if(name==='lotes') cargarLotes();
   if(_modoNuevo){
     if(name==='altas'){ setTimeout(()=>{ sv('a-estado','10'); sv('a-apre','EQUIPO NUEVO'); updHint('a-estado','aEstadoHint'); },300); }
     if(name==='masiva'){ setTimeout(()=>{ sv('m-e-estado','10'); sv('m-e-apre','EQUIPO NUEVO'); updHint('m-e-estado','mEstadoHint'); },300); }
@@ -2871,6 +2993,373 @@ function seleccionarDescComodato(desc){
   const popup = document.getElementById('popupComodato');
   if(popup) popup.remove();
   toast('✅ Descripcion cargada — completa los demas campos','ok');
+}
+
+
+// ══ MODULO LOTES ═════════════════════════════════════════════
+var LOTES = { lista: [], actual: null, cargando: false };
+
+function _lotArea(){
+  var v = ($('lot-area') && $('lot-area').value || '').trim().toUpperCase();
+  return v || (localStorage.getItem('grinc_ubicacion') || '').trim().toUpperCase();
+}
+function _lotUsuario(){
+  return (localStorage.getItem('grinc_inventarista') || '').trim().toUpperCase();
+}
+function _lotFolio(){
+  return 'LOT' + Date.now() + Math.floor(Math.random() * 1000);
+}
+function _lotGuardarCache(){
+  try { ALM.guardar('lotes', { lista: LOTES.lista, ts: Date.now() }, function(){}); } catch(e){}
+}
+
+function cargarLotes(forzar){
+  var cont = $('lot-lista');
+  if ($('lot-area') && !$('lot-area').value) {
+    $('lot-area').value = (localStorage.getItem('grinc_ubicacion') || '').toUpperCase();
+  }
+  if (!navigator.onLine) {
+    ALM.leer('lotes', function(v){
+      if (v && v.lista) { LOTES.lista = v.lista; pintarLotes(); }
+      else if (cont) cont.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;color:var(--gris);font-size:13px;line-height:1.6;">Sin señal y este aparato todavía no ha bajado los lotes.<br>Conéctate una vez y vuelve a entrar.</div></div>';
+    });
+    return;
+  }
+  if (LOTES.cargando) return;
+  LOTES.cargando = true;
+  if (cont && !LOTES.lista.length) cont.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;color:var(--gris);font-size:13px;">Cargando lotes...</div></div>';
+  google.script.run
+    .withSuccessHandler(function(res){
+      LOTES.cargando = false;
+      if (res && res.ok) { LOTES.lista = res.lotes || []; _lotGuardarCache(); pintarLotes(); }
+      else toast('No se pudieron cargar los lotes', 'err');
+    })
+    .withFailureHandler(function(){
+      LOTES.cargando = false;
+      ALM.leer('lotes', function(v){ if (v && v.lista) { LOTES.lista = v.lista; pintarLotes(); } });
+    })
+    .getLotes();
+}
+
+function pintarLotes(){
+  var cont = $('lot-lista');
+  if (!cont) return;
+  var q = (($('lot-filtro') && $('lot-filtro').value) || '').trim().toLowerCase();
+  var lista = LOTES.lista || [];
+  if (q) {
+    lista = lista.filter(function(l){
+      return String(l.descripcion || '').toLowerCase().indexOf(q) >= 0 ||
+             String(l.invAct || '').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  if (!lista.length) {
+    cont.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;color:var(--gris);font-size:13px;">No hay lotes' + (q ? ' con ese filtro' : '') + '.</div></div>';
+    return;
+  }
+  var h = '';
+  for (var i = 0; i < lista.length; i++) {
+    var l = lista[i];
+    var cerrado = String(l.status || '').toUpperCase() === 'CERRADO';
+    var tieneFoto = (l.foto1 || l.foto2) ? '📷 ' : '';
+    var etq = l.invAct ? l.invAct : 'SIN ETIQUETA';
+    var colorEtq = l.invAct ? '#1F4E79' : '#c0392b';
+    h += '<div class="card" style="margin-bottom:10px;' + (cerrado ? 'opacity:.75;' : '') + '" onclick="lotAbrir(\'' + l.id + '\')">'
+       +   '<div class="card-body" style="padding:12px;">'
+       +     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
+       +       '<div style="flex-grow:1;min-width:0;">'
+       +         '<div style="font-size:14px;font-weight:700;color:#1a2a4a;line-height:1.35;">' + tieneFoto + (l.descripcion || '') + '</div>'
+       +         '<div style="font-size:11px;color:' + colorEtq + ';font-weight:700;margin-top:4px;">' + etq + ' · ' + (l.ubicOrigen || '') + '</div>'
+       +       '</div>'
+       +       '<div style="flex-shrink:0;text-align:center;">'
+       +         '<div style="font-size:24px;font-weight:800;color:' + (l.total > 0 ? '#1a7a3f' : '#c3cde0') + ';line-height:1;">' + (l.total || 0) + '</div>'
+       +         '<div style="font-size:9px;color:var(--gris);margin-top:2px;">contados</div>'
+       +       '</div>'
+       +     '</div>'
+       +     (cerrado ? '<div style="margin-top:8px;font-size:11px;font-weight:800;color:#1a7a3f;">🔒 CERRADO</div>' : '')
+       +     ((l.areas && l.areas.length) ? '<div style="margin-top:6px;font-size:11px;color:var(--gris);">' + l.areas.map(function(a){ return a.area + ': ' + a.cantidad; }).join(' · ') + '</div>' : '')
+       +   '</div>'
+       + '</div>';
+  }
+  cont.innerHTML = h;
+}
+
+function _lotPorId(id){
+  for (var i = 0; i < (LOTES.lista || []).length; i++) {
+    if (LOTES.lista[i].id === id) return LOTES.lista[i];
+  }
+  return null;
+}
+
+function lotAbrir(id){
+  var l = _lotPorId(id);
+  if (!l) return;
+  LOTES.actual = l;
+  $('lot-vista-lista').style.display = 'none';
+  $('lot-vista-nuevo').style.display = 'none';
+  $('lot-vista-ficha').style.display = 'block';
+  $('lot-f-id').textContent = l.id + (String(l.status||'').toUpperCase()==='CERRADO' ? '  🔒 CERRADO' : '');
+  $('lot-f-desc').textContent = l.descripcion || '';
+  $('lot-f-sub').textContent = [l.marca, l.modelo, l.ubicOrigen].filter(function(x){ return x; }).join(' · ');
+  sv('lot-f-invact', l.invAct || '');
+  sv('lot-f-invant', l.invAnt || '');
+  var area = _lotArea();
+  $('lot-f-area').textContent = area || '(falta área)';
+  var mio = 0;
+  for (var j = 0; j < (l.areas || []).length; j++) {
+    if (l.areas[j].area === area) mio = l.areas[j].cantidad;
+  }
+  sv('lot-f-cant', String(mio));
+  _lotPintarAreas(l);
+  _lotPintarFotos(l);
+  window.scrollTo(0, 0);
+}
+
+function _lotPintarAreas(l){
+  var d = $('lot-f-areas');
+  if (!d) return;
+  if (!l.areas || !l.areas.length) { d.innerHTML = ''; return; }
+  var h = '<div class="campo-lbl" style="margin-bottom:6px;">YA CONTADO POR ÁREA</div>';
+  for (var i = 0; i < l.areas.length; i++) {
+    h += '<div style="display:flex;justify-content:space-between;padding:7px 10px;background:#f4f6f9;border-radius:8px;margin-bottom:4px;font-size:13px;">'
+       +   '<span style="color:#1a2a4a;">' + l.areas[i].area + '</span>'
+       +   '<b style="color:#1F4E79;">' + l.areas[i].cantidad + '</b>'
+       + '</div>';
+  }
+  d.innerHTML = h;
+  $('lot-f-total').textContent = 'TOTAL DEL LOTE: ' + (l.total || 0);
+}
+
+function _lotPintarFotos(l){
+  var p1 = $('lot-f-prev1'), p2 = $('lot-f-prev2');
+  if (p1) p1.innerHTML = l.foto1 ? '<a href="' + l.foto1 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 1</a>' : '📷';
+  if (p2) p2.innerHTML = l.foto2 ? '<a href="' + l.foto2 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 2</a>' : '📷';
+}
+
+function lotCerrarFicha(){
+  LOTES.actual = null;
+  $('lot-vista-ficha').style.display = 'none';
+  $('lot-vista-nuevo').style.display = 'none';
+  $('lot-vista-lista').style.display = 'block';
+  pintarLotes();
+}
+
+function lotSuma(n, aCero){
+  var c = $('lot-f-cant');
+  if (!c) return;
+  if (aCero) { c.value = '0'; return; }
+  var v = (parseInt(c.value) || 0) + n;
+  if (v < 0) v = 0;
+  c.value = String(v);
+}
+
+function lotGuardarConteo(){
+  var l = LOTES.actual;
+  if (!l) return;
+  if (String(l.status || '').toUpperCase() === 'CERRADO') {
+    toast('Este lote está cerrado. Ábrelo de nuevo para contar.', 'err'); return;
+  }
+  var area = _lotArea();
+  if (!area) { toast('⚠️ Escribe el área donde estás contando', 'err'); return; }
+  var usuario = _lotUsuario();
+  if (!usuario) { toast('⚠️ Falta el inventarista en ⚙️', 'err'); return; }
+  var cant = parseInt($('lot-f-cant').value);
+  if (isNaN(cant) || cant < 0) { toast('⚠️ Cantidad inválida', 'err'); return; }
+  var folio = _lotFolio();
+
+  // se refleja de inmediato en el aparato
+  var hubo = false;
+  l.areas = l.areas || [];
+  for (var i = 0; i < l.areas.length; i++) {
+    if (l.areas[i].area === area) { l.areas[i].cantidad = cant; hubo = true; }
+  }
+  if (!hubo) l.areas.push({ area: area, cantidad: cant });
+  var t = 0;
+  for (var j = 0; j < l.areas.length; j++) t += l.areas[j].cantidad;
+  l.total = t;
+  _lotPintarAreas(l);
+  _lotGuardarCache();
+
+  if (!navigator.onLine) {
+    encolarAccion('guardarConteoLote', [l.id, area, cant, usuario, folio], 'LOTE ' + l.id + ' ' + area);
+    toast('✅ ' + cant + ' guardados sin señal · total ' + t, 'ok');
+    return;
+  }
+  google.script.run
+    .withSuccessHandler(function(res){
+      if (res && res.ok) { l.total = res.total; _lotPintarAreas(l); _lotGuardarCache(); toast('✅ Guardado · total ' + res.total, 'ok'); }
+      else toast('⚠️ ' + ((res && res.msg) || 'No se guardó'), 'err');
+    })
+    .withFailureHandler(function(){
+      encolarAccion('guardarConteoLote', [l.id, area, cant, usuario, folio], 'LOTE ' + l.id + ' ' + area);
+      toast('Sin respuesta — quedó en la cola', 'err');
+    })
+    .guardarConteoLote(l.id, area, cant, usuario, folio);
+}
+
+function lotGuardarEtiqueta(){
+  var l = LOTES.actual;
+  if (!l) return;
+  var ia = ($('lot-f-invact').value || '').trim();
+  if (!ia) { toast('⚠️ Escribe la etiqueta', 'err'); return; }
+  var ian = ($('lot-f-invant').value || '').trim();
+  var usuario = _lotUsuario();
+  var estado = l.estado || '10';
+  var folio = _lotFolio();
+  l.invAct = ia; l.invAnt = ian;
+  _lotGuardarCache();
+  if (!navigator.onLine) {
+    encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
+    toast('✅ Etiqueta guardada sin señal', 'ok');
+    return;
+  }
+  google.script.run
+    .withSuccessHandler(function(res){
+      if (res && res.ok) toast('✅ Etiqueta ' + ia + ' guardada', 'ok');
+      else toast('⚠️ ' + ((res && res.msg) || 'No se guardó'), 'err');
+    })
+    .withFailureHandler(function(){
+      encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
+      toast('Sin respuesta — quedó en la cola', 'err');
+    })
+    .guardarEtiquetaLote(l.id, ia, ian, estado, usuario, folio);
+}
+
+function lotCerrarLote(){
+  var l = LOTES.actual;
+  if (!l) return;
+  if (!l.total || l.total <= 0) { toast('⚠️ Este lote no tiene nada contado', 'err'); return; }
+  if (!navigator.onLine) { toast('⚠️ Cerrar un lote necesita señal', 'err'); return; }
+  if (!confirm('Cerrar ' + l.id + ' con ' + l.total + ' piezas.\n\nLa descripción en IF BDC va a quedar con ese total.\n\n¿Seguro?')) return;
+  setLoad('Cerrando lote...');
+  google.script.run
+    .withSuccessHandler(function(res){
+      hideLoad();
+      if (res && res.ok) {
+        l.status = 'CERRADO'; l.descripcion = res.despues;
+        $('lot-f-desc').textContent = res.despues;
+        $('lot-f-id').textContent = l.id + '  🔒 CERRADO';
+        _lotGuardarCache();
+        alert('LOTE CERRADO\n\nAntes:  ' + res.antes + '\nAhora:  ' + res.despues);
+      } else alert('NO SE CERRO\n\n' + ((res && res.msg) || 'error'));
+    })
+    .withFailureHandler(function(e){ hideLoad(); toast('Sin respuesta del servidor', 'err'); })
+    .cerrarLote(l.id, _lotFolio());
+}
+
+function lotNuevoAbrir(){
+  $('lot-vista-lista').style.display = 'none';
+  $('lot-vista-ficha').style.display = 'none';
+  $('lot-vista-nuevo').style.display = 'block';
+  var sel = $('lot-n-estado');
+  if (sel && !sel.options.length && S.cat && S.cat.estados) {
+    fillSel('lot-n-estado', S.cat.estados);
+    sv('lot-n-estado', '10');
+  }
+  sv('lot-n-ubic', _lotArea());
+  window.scrollTo(0, 0);
+}
+function lotNuevoCerrar(){
+  $('lot-vista-nuevo').style.display = 'none';
+  $('lot-vista-lista').style.display = 'block';
+}
+
+function lotCrearNuevo(){
+  var d = ($('lot-n-desc').value || '').trim().toUpperCase();
+  var u = ($('lot-n-ubic').value || '').trim().toUpperCase();
+  var e = ($('lot-n-estado').value || '').trim();
+  if (!d) { toast('⚠️ Falta la descripción', 'err'); return; }
+  if (!u) { toast('⚠️ Falta la ubicación', 'err'); return; }
+  if (!e) { toast('⚠️ Falta el estado físico', 'err'); return; }
+  var data = {
+    descripcion: d, ubicacion: u, estado: e,
+    marca:  ($('lot-n-marca').value  || '').trim().toUpperCase(),
+    modelo: ($('lot-n-modelo').value || '').trim().toUpperCase(),
+    invAct: ($('lot-n-invact').value || '').trim(),
+    observacion: ($('lot-n-obs').value || '').trim(),
+    inventarista: _lotUsuario()
+  };
+  var folio = _lotFolio();
+  if (!navigator.onLine) {
+    encolarAccion('crearLote', [data, folio], 'LOTE NUEVO ' + d);
+    toast('✅ Lote encolado — se crea al volver la señal', 'ok');
+    lotNuevoCerrar();
+    return;
+  }
+  setLoad('Creando lote...');
+  google.script.run
+    .withSuccessHandler(function(res){
+      hideLoad();
+      if (res && res.ok) {
+        toast('✅ ' + res.id + ' creado', 'ok');
+        sv('lot-n-desc',''); sv('lot-n-marca',''); sv('lot-n-modelo','');
+        sv('lot-n-invact',''); sv('lot-n-obs','');
+        lotNuevoCerrar(); cargarLotes(true);
+      } else toast('⚠️ ' + ((res && res.msg) || 'No se creó'), 'err');
+    })
+    .withFailureHandler(function(){
+      hideLoad();
+      encolarAccion('crearLote', [data, folio], 'LOTE NUEVO ' + d);
+      toast('Sin respuesta — quedó en la cola', 'err');
+    })
+    .crearLote(data, folio);
+}
+
+function lotTomarFoto(num){
+  var l = LOTES.actual;
+  if (!l) return;
+  if (!navigator.onLine) { toast('⚠️ Las fotos del lote necesitan señal', 'err'); return; }
+  var id = 'lot_foto_input_' + num;
+  var inp = document.getElementById(id);
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+    inp.id = id; inp.style.display = 'none';
+    document.body.appendChild(inp);
+  }
+  inp.onchange = function(){
+    var f = inp.files && inp.files[0];
+    if (!f) return;
+    setLoad('Subiendo foto...');
+    _lotEncoger(f, function(b64){
+      var cuerpo = {
+        accion: 'fotosLote', idLote: l.id,
+        foto1: num === 1 ? b64 : '', foto2: num === 2 ? b64 : '',
+        noTienda: localStorage.getItem('grinc_noTienda') || '',
+        nombreTienda: localStorage.getItem('grinc_nombreTienda') || ''
+      };
+      _enviarFotosPOST(cuerpo)
+        .then(function(j){
+          hideLoad();
+          if (j && j.ok && j.r && j.r.ok) {
+            if (num === 1) l.foto1 = j.r.urls[0] || ''; else l.foto2 = j.r.urls[j.r.urls.length-1] || '';
+            _lotPintarFotos(l); _lotGuardarCache();
+            toast('✅ Foto ' + num + ' subida', 'ok');
+          } else toast('⚠️ No se subió la foto', 'err');
+        })
+        ['catch'](function(){ hideLoad(); toast('⚠️ No se subió la foto', 'err'); });
+    });
+    inp.value = '';
+  };
+  inp.click();
+}
+
+function _lotEncoger(file, cb){
+  var fr = new FileReader();
+  fr.onload = function(ev){
+    var img = new Image();
+    img.onload = function(){
+      var max = 1024;
+      var w = img.width, h = img.height;
+      if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+      else if (h > max) { w = Math.round(w * max / h); h = max; }
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      cb(cv.toDataURL('image/jpeg', 0.6));
+    };
+    img.src = ev.target.result;
+  };
+  fr.readAsDataURL(file);
 }
 
 // ── ALMACEN GRANDE EN EL APARATO (IndexedDB) ─────────────────
