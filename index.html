@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v40';
+var APP_VER = 'IF-TCH v41';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -146,7 +146,7 @@ window.addEventListener('online', procesaColaFotos);
     + 'getAltasDisponibles,asociarBdcConAlta,getHistorialAsociaciones,guardarPendienteSheet,getPendientes,'
     + 'eliminarPendienteSheet,getBdcPorSupranum,getBdcsDisponiblesViewer,ordenarCargaValidacion,borrarDatosValidacion,'
     + 'guardarPausa,getPausasHoy,'
-    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,'
+    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,sembrarLotes,'
     + 'renombrarFotosPendientes,anunciarMasiva,getSesionesMasiva,cerrarSesionMasiva,limpiarMarcasDuplicados,guardarLote,getBaseCompleta,getHistorialDuplicados,urlDescarga,contarArchivos,meterFaltantesEnValidacion,pintarPostCierre';
   var FN = LISTA.split(',');
   var seq = 0;
@@ -1994,6 +1994,7 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
           <input type="text" id="lot-filtro" class="campo-edit" placeholder="🔍 Filtrar por descripción o etiqueta..." oninput="pintarLotes()" style="margin-bottom:8px;">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
             <button onclick="cargarLotes(true)" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">Actualizar</button>
+            <button onclick="lotBuscarNuevos()" style="grid-column:1/-1;width:100%;height:40px;margin-top:7px;border:none;border-radius:10px;background:var(--gris);color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Buscar lotes nuevos en IF BDC</button>
             <button onclick="lotNuevoAbrir()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--verdeB);color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">+ Lote nuevo</button>
           </div>
         </div>
@@ -3010,7 +3011,8 @@ function _lotFolio(){
   return 'LOT' + Date.now() + Math.floor(Math.random() * 1000);
 }
 function _lotGuardarCache(){
-  try { ALM.guardar('lotes', { lista: LOTES.lista, ts: Date.now() }, function(){}); } catch(e){}
+  LOTES.ts = Date.now();
+  try { ALM.guardar('lotes', { lista: LOTES.lista, ts: LOTES.ts }, function(){}); } catch(e){}
 }
 
 function cargarLotes(forzar){
@@ -3026,19 +3028,34 @@ function cargarLotes(forzar){
     return;
   }
   if (LOTES.cargando) return;
-  LOTES.cargando = true;
+  // Si ya lo tiene fresco en el aparato, se pinta y no se molesta al servidor
+  if (!forzar && LOTES.lista.length && (Date.now() - (LOTES.ts || 0)) < 90000) { pintarLotes(); return; }
+  if (!forzar && !LOTES.lista.length) {
+    ALM.leer('lotes', function(v){
+      if (v && v.lista) { LOTES.lista = v.lista; LOTES.ts = v.ts || 0; pintarLotes(); }
+      _lotPedirAlServidor(forzar);
+    });
+    return;
+  }
+  _lotPedirAlServidor(forzar);
+}
+
+// Respeta el semaforo de red: una sola llamada en vuelo en toda la app
+function _lotPedirAlServidor(forzar){
+  if (!_redLibre()) { setTimeout(function(){ _lotPedirAlServidor(forzar); }, 1200); return; }
+  var cont = $('lot-lista');
   if (cont && !LOTES.lista.length) cont.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;color:var(--gris);font-size:13px;">Cargando lotes...</div></div>';
+  LOTES.cargando = true; _tomarRed();
   google.script.run
     .withSuccessHandler(function(res){
-      LOTES.cargando = false;
-      if (res && res.ok) { LOTES.lista = res.lotes || []; _lotGuardarCache(); pintarLotes(); }
-      else toast('No se pudieron cargar los lotes', 'err');
+      LOTES.cargando = false; _soltarRed();
+      if (res && res.ok) { LOTES.lista = res.lotes || []; LOTES.ts = Date.now(); _lotGuardarCache(); pintarLotes(); }
     })
     .withFailureHandler(function(){
-      LOTES.cargando = false;
+      LOTES.cargando = false; _soltarRed();
       ALM.leer('lotes', function(v){ if (v && v.lista) { LOTES.lista = v.lista; pintarLotes(); } });
     })
-    .getLotes();
+    .getLotes(forzar ? true : false);
 }
 
 function pintarLotes(){
@@ -3179,21 +3196,10 @@ function lotGuardarConteo(){
   _lotPintarAreas(l);
   _lotGuardarCache();
 
-  if (!navigator.onLine) {
-    encolarAccion('guardarConteoLote', [l.id, area, cant, usuario, folio], 'LOTE ' + l.id + ' ' + area);
-    toast('✅ ' + cant + ' guardados sin señal · total ' + t, 'ok');
-    return;
-  }
-  google.script.run
-    .withSuccessHandler(function(res){
-      if (res && res.ok) { l.total = res.total; _lotPintarAreas(l); _lotGuardarCache(); toast('✅ Guardado · total ' + res.total, 'ok'); }
-      else toast('⚠️ ' + ((res && res.msg) || 'No se guardó'), 'err');
-    })
-    .withFailureHandler(function(){
-      encolarAccion('guardarConteoLote', [l.id, area, cant, usuario, folio], 'LOTE ' + l.id + ' ' + area);
-      toast('Sin respuesta — quedó en la cola', 'err');
-    })
-    .guardarConteoLote(l.id, area, cant, usuario, folio);
+  // SIEMPRE a la cola: se siente instantaneo, reintenta solo y respeta el semaforo
+  encolarAccion('guardarConteoLote', [l.id, area, cant, usuario, folio], 'LOTE ' + l.id + ' ' + area);
+  toast('\u2705 ' + cant + ' en ' + area + ' \u00b7 total ' + t, 'ok');
+  if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
 }
 
 function lotGuardarEtiqueta(){
@@ -3207,21 +3213,9 @@ function lotGuardarEtiqueta(){
   var folio = _lotFolio();
   l.invAct = ia; l.invAnt = ian;
   _lotGuardarCache();
-  if (!navigator.onLine) {
-    encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
-    toast('✅ Etiqueta guardada sin señal', 'ok');
-    return;
-  }
-  google.script.run
-    .withSuccessHandler(function(res){
-      if (res && res.ok) toast('✅ Etiqueta ' + ia + ' guardada', 'ok');
-      else toast('⚠️ ' + ((res && res.msg) || 'No se guardó'), 'err');
-    })
-    .withFailureHandler(function(){
-      encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
-      toast('Sin respuesta — quedó en la cola', 'err');
-    })
-    .guardarEtiquetaLote(l.id, ia, ian, estado, usuario, folio);
+  encolarAccion('guardarEtiquetaLote', [l.id, ia, ian, estado, usuario, folio], 'ETQ LOTE ' + l.id);
+  toast('\u2705 Etiqueta ' + ia + ' guardada', 'ok');
+  if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
 }
 
 function lotCerrarLote(){
@@ -3230,10 +3224,12 @@ function lotCerrarLote(){
   if (!l.total || l.total <= 0) { toast('⚠️ Este lote no tiene nada contado', 'err'); return; }
   if (!navigator.onLine) { toast('⚠️ Cerrar un lote necesita señal', 'err'); return; }
   if (!confirm('Cerrar ' + l.id + ' con ' + l.total + ' piezas.\n\nLa descripción en IF BDC va a quedar con ese total.\n\n¿Seguro?')) return;
+  if (!_redLibre()) { setTimeout(lotCerrarLote, 1200); return; }
   setLoad('Cerrando lote...');
+  _tomarRed();
   google.script.run
     .withSuccessHandler(function(res){
-      hideLoad();
+      hideLoad(); _soltarRed();
       if (res && res.ok) {
         l.status = 'CERRADO'; l.descripcion = res.despues;
         $('lot-f-desc').textContent = res.despues;
@@ -3242,7 +3238,7 @@ function lotCerrarLote(){
         alert('LOTE CERRADO\n\nAntes:  ' + res.antes + '\nAhora:  ' + res.despues);
       } else alert('NO SE CERRO\n\n' + ((res && res.msg) || 'error'));
     })
-    .withFailureHandler(function(e){ hideLoad(); toast('Sin respuesta del servidor', 'err'); })
+    .withFailureHandler(function(e){ hideLoad(); _soltarRed(); toast('Sin respuesta del servidor', 'err'); })
     .cerrarLote(l.id, _lotFolio());
 }
 
@@ -3285,10 +3281,12 @@ function lotCrearNuevo(){
     lotNuevoCerrar();
     return;
   }
+  if (!_redLibre()) { setTimeout(lotCrearNuevo, 1200); return; }
   setLoad('Creando lote...');
+  _tomarRed();
   google.script.run
     .withSuccessHandler(function(res){
-      hideLoad();
+      hideLoad(); _soltarRed();
       if (res && res.ok) {
         toast('✅ ' + res.id + ' creado', 'ok');
         sv('lot-n-desc',''); sv('lot-n-marca',''); sv('lot-n-modelo','');
@@ -3297,11 +3295,28 @@ function lotCrearNuevo(){
       } else toast('⚠️ ' + ((res && res.msg) || 'No se creó'), 'err');
     })
     .withFailureHandler(function(){
-      hideLoad();
+      hideLoad(); _soltarRed();
       encolarAccion('crearLote', [data, folio], 'LOTE NUEVO ' + d);
       toast('Sin respuesta — quedó en la cola', 'err');
     })
     .crearLote(data, folio);
+}
+
+function lotBuscarNuevos(){
+  if (!navigator.onLine) { toast('\u26a0\ufe0f Esto necesita señal', 'err'); return; }
+  if (!_redLibre()) { setTimeout(lotBuscarNuevos, 1200); return; }
+  setLoad('Buscando lotes nuevos...');
+  _tomarRed();
+  google.script.run
+    .withSuccessHandler(function(res){
+      hideLoad(); _soltarRed();
+      if (res && res.ok) {
+        toast(res.nuevos ? ('\u2705 ' + res.nuevos + ' lote(s) nuevo(s)') : 'No hay lotes nuevos', 'ok');
+        if (res.nuevos) cargarLotes(true);
+      } else toast('\u26a0\ufe0f ' + ((res && res.msg) || 'Error'), 'err');
+    })
+    .withFailureHandler(function(){ hideLoad(); _soltarRed(); toast('Sin respuesta', 'err'); })
+    .sembrarLotes();
 }
 
 function lotTomarFoto(num){

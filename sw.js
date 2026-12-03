@@ -3,7 +3,7 @@
 // pero SIEMPRE intenta traer la version nueva primero.
 // Las llamadas a script.google.com nunca se guardan.
 
-var CACHE = 'iftch-v28';
+var CACHE = 'iftch-v29';
 var ARCHIVOS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', function(e){
