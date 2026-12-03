@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v38';
+var APP_VER = 'IF-TCH v39';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -730,6 +730,13 @@ select,option{color-scheme:light;}
       <div class="campo-wrap"><div class="campo-lbl">Tipo Tienda</div>
         <input type="text" id="cfg-tipoTienda" class="campo-edit"
           placeholder="Ej: CHEDRAUI, EXPRESS..." style="text-transform:uppercase;">
+      </div>
+      <div style="border-top:1px solid #e6ecf5;margin:14px 0 10px;padding-top:12px;">
+        <div style="font-size:11px;font-weight:800;color:#6c757d;text-transform:uppercase;margin-bottom:8px;">Espacio en este aparato</div>
+        <div id="cfg-alm-cuerpo"><div style="font-size:12px;color:#6c757d;">Midiendo...</div></div>
+        <div id="cfg-alm-msg" style="display:none;font-size:12px;font-weight:700;margin-top:8px;line-height:1.5;"></div>
+        <button id="cfg-btn-arreglar" onclick="arreglarAlmacen()" style="width:100%;height:52px;margin-top:10px;border:none;border-radius:10px;background:#28a745;color:#fff;font-size:15px;font-weight:800;cursor:pointer;">ARREGLAR AHORA</button>
+        <div style="font-size:11px;color:#6c757d;margin-top:6px;line-height:1.5;">Libera espacio y vuelve a bajar el catalogo y la copia de la hoja. Necesita senal.</div>
       </div>
       <button class="btn-save" style="width:100%;" onclick="guardarConfigDispositivo()">
         💾 Guardar cambios
@@ -2426,6 +2433,8 @@ function abrirConfig(){
   sv('cfg-nombreTienda',  localStorage.getItem('grinc_nombreTienda')||'');
   sv('cfg-tipoTienda',    localStorage.getItem('grinc_tipoTienda')||'');
   $('popupConfig').classList.remove('hidden');
+  var _m = document.getElementById('cfg-alm-msg'); if(_m) _m.style.display='none';
+  _pintaMedidorAlmacen();
 }
 
 function guardarConfigDispositivo(){
@@ -2450,6 +2459,16 @@ function guardarConfigDispositivo(){
 
 function _iniciarApp(){
   setLoad('Cargando...');
+  _almArrancar(_iniciarApp2);
+}
+
+function _iniciarApp2(){
+  // Sin senal y sin copia: este aparato no va a encontrar nada en el area.
+  if(!navigator.onLine){
+    if(!(S.cacheDatos && S.cacheDatos.length)) _almFallaHoja = true;
+    if(!(S.baseCat    && S.baseCat.length))    _almFallaBase = true;
+  }
+  _pintaBarraAlmacen();
   // Limpiar hitos si es un día nuevo
   const _hoyRecon = new Date().toISOString().slice(0,10);
   const _diaGuardado = localStorage.getItem('grinc_reconFecha');
@@ -2854,6 +2873,233 @@ function seleccionarDescComodato(desc){
   toast('✅ Descripcion cargada — completa los demas campos','ok');
 }
 
+// ── ALMACEN GRANDE EN EL APARATO (IndexedDB) ─────────────────
+// localStorage son 5 MB para TODO el dominio. El catalogo BASE y la
+// copia de la hoja ya no caben ahi: se guardan aqui, que son cientos
+// de MB, y si falla el guardado SE AVISA, nunca se borra calladito.
+var ALM = (function(){
+  var DB = 'IFTCH_ALM', TIENDA = 'cache', _db = null;
+  function abrir(cb){
+    if(_db){ cb(_db); return; }
+    try {
+      var req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = function(e){
+        var db = e.target.result;
+        if(!db.objectStoreNames.contains(TIENDA)) db.createObjectStore(TIENDA);
+      };
+      req.onsuccess = function(e){ _db = e.target.result; cb(_db); };
+      req.onerror   = function(){ cb(null); };
+    } catch(e){ cb(null); }
+  }
+  function guardar(llave, valor, cb){
+    abrir(function(db){
+      if(!db){ if(cb) cb(false); return; }
+      try {
+        var tx = db.transaction(TIENDA, 'readwrite');
+        tx.objectStore(TIENDA).put(valor, llave);
+        tx.oncomplete = function(){ if(cb) cb(true); };
+        tx.onerror    = function(){ if(cb) cb(false); };
+        tx.onabort    = function(){ if(cb) cb(false); };
+      } catch(e){ if(cb) cb(false); }
+    });
+  }
+  function leer(llave, cb){
+    abrir(function(db){
+      if(!db){ cb(null); return; }
+      try {
+        var tx = db.transaction(TIENDA, 'readonly');
+        var rq = tx.objectStore(TIENDA).get(llave);
+        rq.onsuccess = function(){ cb(rq.result || null); };
+        rq.onerror   = function(){ cb(null); };
+      } catch(e){ cb(null); }
+    });
+  }
+  return { guardar: guardar, leer: leer };
+})();
+
+var ALM_HOJA = 'hoja', ALM_BASE = 'base';
+var _almFallaHoja = false, _almFallaBase = false;
+
+// Guarda y VUELVE A LEER para contar. Si no cuadra, se avisa en pantalla.
+function _almGuardarVerificado(llave, obj, cuantos, siQuedo){
+  ALM.guardar(llave, obj, function(ok){
+    if(!ok){ _almMarcarFalla(llave, true); return; }
+    ALM.leer(llave, function(v){
+      var leidos = -1;
+      if(v){ leidos = (llave === ALM_HOJA) ? (v.datos||[]).length : (v.cat||[]).length; }
+      if(leidos !== cuantos){ _almMarcarFalla(llave, true); return; }
+      _almMarcarFalla(llave, false);
+      if(siQuedo) siQuedo();
+    });
+  });
+}
+
+function _almMarcarFalla(llave, falla){
+  if(llave === ALM_HOJA) _almFallaHoja = falla; else _almFallaBase = falla;
+  _pintaBarraAlmacen();
+}
+
+// Espacio real del aparato
+function _almEspacio(cb){
+  try {
+    if(navigator.storage && navigator.storage.estimate){
+      navigator.storage.estimate().then(function(e){
+        cb({ usado: e.usage || 0, total: e.quota || 0 });
+      })['catch'](function(){ cb(null); });
+    } else cb(null);
+  } catch(e){ cb(null); }
+}
+
+// Barra roja: no se quita sola, solo cuando la copia SI quedo guardada.
+function _pintaBarraAlmacen(){
+  var b = document.getElementById('barraAlmacen');
+  if(!b){
+    var tb = document.querySelector('.topbar');
+    if(!tb) return;
+    b = document.createElement('div');
+    b.id = 'barraAlmacen';
+    b.style.cssText = 'display:none;padding:9px 10px;font-size:12px;font-weight:800;text-align:center;letter-spacing:.3px;cursor:pointer;line-height:1.45;background:#7B1113;color:#fff;';
+    b.onclick = function(){ abrirConfig(); };
+    tb.parentNode.insertBefore(b, tb.nextSibling);
+  }
+  if(_almFallaHoja || _almFallaBase){
+    b.style.display = 'block';
+    b.innerHTML = '⚠️ ESTE APARATO NO GUARDÓ LA COPIA<br>' +
+                  '<span style="font-weight:700;opacity:.92">SIN SEÑAL NO VA A ENCONTRAR NADA</span>';
+  } else {
+    b.style.display = 'none';
+  }
+}
+
+// Boton ARREGLAR AHORA
+function arreglarAlmacen(){
+  var btn = document.getElementById('cfg-btn-arreglar');
+  if(btn){ btn.disabled = true; btn.textContent = 'ARREGLANDO...'; }
+  // 1. tirar lo viejo del espacio chico
+  try {
+    localStorage.removeItem(CACHE_LS_KEY);
+    localStorage.removeItem(CACHE_LS_TS);
+    localStorage.removeItem(BASE_LS_KEY);
+    localStorage.removeItem(BASE_LS_TS);
+    localStorage.removeItem(BASE_LS_KEY + '_tipos');
+    localStorage.removeItem(BASE_LS_KEY + '_sin');
+  } catch(e){}
+  // 2. pedirle a Android que no los borre
+  try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+  // 3. sin senal no hay de donde bajar
+  if(!navigator.onLine){
+    if(btn){ btn.disabled = false; btn.textContent = 'ARREGLAR AHORA'; }
+    _almMensajeCfg('Conéctate a internet y vuelve a tocar. Sin señal no hay de dónde bajar la copia.', true);
+    return;
+  }
+  // 4. volver a bajar las dos cosas
+  _almMensajeCfg('Bajando catálogo y copia de la hoja...', false);
+  cargarCacheLocal(function(){
+    cargarBaseLocal(function(){
+      setTimeout(function(){
+        if(btn){ btn.disabled = false; btn.textContent = 'ARREGLAR AHORA'; }
+        _pintaMedidorAlmacen();
+        if(_almFallaHoja || _almFallaBase){
+          _almEspacio(function(esp){
+            var falta = '';
+            if(esp && esp.total){
+              var libreMB = Math.round((esp.total - esp.usado) / 1048576);
+              falta = ' Libres en el teléfono: ' + libreMB + ' MB. Borra fotos o apps y vuelve a tocar.';
+            }
+            _almMensajeCfg('No alcanzó a guardar.' + falta, true);
+          });
+        } else {
+          _almMensajeCfg('Listo. La copia quedó guardada en este aparato.', false);
+        }
+      }, 1200);
+    }, true);
+  }, true);
+}
+
+function _almMensajeCfg(txt, esError){
+  var d = document.getElementById('cfg-alm-msg');
+  if(!d) return;
+  d.style.display = 'block';
+  d.style.color = esError ? '#c0392b' : '#1a7a3f';
+  d.textContent = txt;
+}
+
+// Medidor del engranaje
+function _pintaMedidorAlmacen(){
+  var cont = document.getElementById('cfg-alm-cuerpo');
+  if(!cont) return;
+  _almEspacio(function(esp){
+    var hoja = (S.cacheDatos||[]).length, base = (S.baseCat||[]).length;
+    var h = '';
+    if(esp && esp.total){
+      var usoMB  = (esp.usado/1048576);
+      var totMB  = (esp.total/1048576);
+      var pct    = Math.min(100, Math.round(usoMB*100/totMB));
+      var color  = pct >= 85 ? '#c0392b' : (pct >= 70 ? '#C55A11' : '#28a745');
+      h += '<div style="font-size:12px;color:#1a2a4a;margin-bottom:5px;">' +
+           '<b>' + usoMB.toFixed(1) + ' MB</b> de ' + Math.round(totMB) + ' MB usados</div>' +
+           '<div style="height:10px;background:#e6ecf5;border-radius:6px;overflow:hidden;margin-bottom:8px;">' +
+           '<div style="height:100%;width:' + pct + '%;background:' + color + ';"></div></div>';
+      if(pct >= 70) h += '<div style="font-size:11px;font-weight:700;color:#C55A11;margin-bottom:8px;">ESPACIO CASI LLENO EN ESTE APARATO</div>';
+    } else {
+      h += '<div style="font-size:12px;color:#6c757d;margin-bottom:8px;">Este teléfono no reporta el espacio.</div>';
+    }
+    h += '<div style="font-size:12px;color:#1a2a4a;line-height:1.7;">' +
+         'Copia de la hoja: <b>' + hoja + '</b> registros' + (_almFallaHoja ? ' <span style="color:#c0392b;font-weight:800;">NO GUARDADA</span>' : '') + '<br>' +
+         'Catálogo BASE: <b>' + base + '</b> artículos' + (_almFallaBase ? ' <span style="color:#c0392b;font-weight:800;">NO GUARDADO</span>' : '') +
+         '</div>';
+    cont.innerHTML = h;
+  });
+}
+
+// Al arrancar: traer lo guardado, migrar lo viejo y pedir proteccion
+function _almArrancar(listo){
+  try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+  var faltan = 2, _ya = false;
+  function _fin(){ if(_ya) return; _ya = true; listo(); }
+  function uno(){ faltan--; if(faltan <= 0) _fin(); }
+  ALM.leer(ALM_HOJA, function(v){
+    if(v && v.datos){ S.cacheDatos = v.datos; S.cacheTs = v.ts || 0; uno(); return; }
+    // migracion: lo que estaba en el espacio chico
+    try {
+      var txt = localStorage.getItem(CACHE_LS_KEY);
+      if(txt){
+        S.cacheDatos = JSON.parse(txt);
+        S.cacheTs = parseInt(localStorage.getItem(CACHE_LS_TS)) || 0;
+        _almGuardarVerificado(ALM_HOJA, { datos: S.cacheDatos, ts: S.cacheTs }, S.cacheDatos.length, function(){
+          try { localStorage.removeItem(CACHE_LS_KEY); localStorage.removeItem(CACHE_LS_TS); } catch(e3){}
+        });
+      }
+    } catch(e){}
+    uno();
+  });
+  ALM.leer(ALM_BASE, function(v){
+    if(v && v.cat){
+      S.baseCat = v.cat; S.baseTs = v.ts || 0;
+      S.baseTipos = v.tipos || []; S.baseSinTipo = v.sin || 0;
+      uno(); return;
+    }
+    try {
+      var txt = localStorage.getItem(BASE_LS_KEY);
+      if(txt){
+        S.baseCat = JSON.parse(txt);
+        S.baseTs = parseInt(localStorage.getItem(BASE_LS_TS)) || 0;
+        try { S.baseTipos = JSON.parse(localStorage.getItem(BASE_LS_KEY + '_tipos')) || []; } catch(e2){ S.baseTipos = []; }
+        S.baseSinTipo = parseInt(localStorage.getItem(BASE_LS_KEY + '_sin')) || 0;
+        _almGuardarVerificado(ALM_BASE, { cat: S.baseCat, ts: S.baseTs, tipos: S.baseTipos, sin: S.baseSinTipo }, S.baseCat.length, function(){
+          try {
+            localStorage.removeItem(BASE_LS_KEY); localStorage.removeItem(BASE_LS_TS);
+            localStorage.removeItem(BASE_LS_KEY + '_tipos'); localStorage.removeItem(BASE_LS_KEY + '_sin');
+          } catch(e3){}
+        });
+      }
+    } catch(e){}
+    uno();
+  });
+  setTimeout(_fin, 4000); // nunca dejar la app colgada
+}
+
+
 var CACHE_LS_KEY = 'grinc_cache_datos';
 var CACHE_LS_TS  = 'grinc_cache_ts';
 
@@ -2869,14 +3115,9 @@ function _restaurarCache(){
 }
 
 function _guardarCacheLS(){
-  try {
-    localStorage.setItem(CACHE_LS_KEY, JSON.stringify(S.cacheDatos));
-    localStorage.setItem(CACHE_LS_TS, String(S.cacheTs));
-    return true;
-  } catch(e){
-    try { localStorage.removeItem(CACHE_LS_KEY); localStorage.removeItem(CACHE_LS_TS); } catch(e2){}
-    return false;
-  }
+  var filas = S.cacheDatos || [];
+  _almGuardarVerificado(ALM_HOJA, { datos: filas, ts: S.cacheTs }, filas.length);
+  return true;
 }
 
 function _cacheVigente(){
@@ -4591,12 +4832,8 @@ function _restaurarBase(){
 }
 
 function _guardarBaseLS(){
-  try {
-    localStorage.setItem(BASE_LS_KEY, JSON.stringify(S.baseCat));
-    localStorage.setItem(BASE_LS_TS, String(S.baseTs));
-    localStorage.setItem(BASE_LS_KEY + '_tipos', JSON.stringify(S.baseTipos || []));
-    localStorage.setItem(BASE_LS_KEY + '_sin', String(S.baseSinTipo || 0));
-  } catch(e) {}
+  var cat = S.baseCat || [];
+  _almGuardarVerificado(ALM_BASE, { cat: cat, ts: S.baseTs, tipos: S.baseTipos || [], sin: S.baseSinTipo || 0 }, cat.length);
 }
 
 var CHIP_TIPO = {
