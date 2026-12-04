@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v52';
+var APP_VER = 'IF-TCH v53';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -2570,6 +2570,7 @@ function confirmarBienvenida(){
       localStorage.setItem('grinc_tipoTienda',     tipoTienda);
       S.cat.inventarista = nombre;
       $('bienvenidaOverlay').classList.add('hidden');
+      if (S.tiendaCambio) { location.reload(); return; }
       _iniciarApp();
     })
     .withFailureHandler(()=>{
@@ -2581,6 +2582,7 @@ function confirmarBienvenida(){
       localStorage.setItem('grinc_tipoTienda',     tipoTienda);
       S.cat.inventarista = nombre;
       $('bienvenidaOverlay').classList.add('hidden');
+      if (S.tiendaCambio) { location.reload(); return; }
       _iniciarApp();
     })
     .getInfoTienda();
@@ -3327,17 +3329,26 @@ function _sincTienda(){
       try { localStorage.removeItem('grinc_ubicacion'); } catch(e){}
       try { ALM.guardar('hoja',  { datos: [], ts: 0 }, function(){}); } catch(e){}
       try { ALM.guardar('lotes', { lista: [], ts: 0 }, function(){}); } catch(e){}
-      alert('CAMBIO LA TIENDA\n\nAntes:  #' + (antNo || '?') + ' ' + (antNom || '') +
-            '\nAhora:  #' + noT + ' ' + nomT +
-            '\n\nSe va a bajar la informacion de esta tienda.');
-      setLoad('Bajando la tienda nueva...');
-      cargarCacheLocal(function(){
-        cargarBaseLocal(function(){
-          hideLoad();
-          try { if (typeof cargarLotes === 'function') cargarLotes(true); } catch(e){}
-          toast('\u2705 Listo: #' + noT + ' ' + nomT, 'ok');
-        }, true);
-      }, true);
+      // Volver a pedir los datos, como la primera vez
+      S.tiendaCambio = true;
+      try { localStorage.removeItem('grinc_inventarista'); } catch(e){}
+      try {
+        sv('bienvenidaInput', '');
+        sv('bienvenidaNoTienda', noT);
+        sv('bienvenidaNombreTienda', nomT);
+        sv('bienvenidaTipoTienda', tipT || (localStorage.getItem('grinc_tipoTienda') || ''));
+        var _av = $('bienvenidaError');
+        if (_av) {
+          _av.style.display = 'block';
+          _av.style.background = '#fff3cd';
+          _av.style.color = '#856404';
+          _av.textContent = 'La tienda cambio a #' + noT + ' ' + nomT + '. Escribe tu nombre para entrar.';
+        }
+        $('bienvenidaOverlay').classList.remove('hidden');
+        setTimeout(function(){ try { $('bienvenidaInput').focus(); } catch(e){} }, 400);
+      } catch(e) {
+        alert('CAMBIO LA TIENDA\n\nAhora:  #' + noT + ' ' + nomT);
+      }
     })
     .withFailureHandler(function(){ _soltarRed(); });
     if (typeof _r.getInfoTienda !== 'function') return;
