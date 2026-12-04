@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v51';
+var APP_VER = 'IF-TCH v52';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -2623,6 +2623,7 @@ function _iniciarApp(){
 }
 
 function _iniciarApp2(){
+  setTimeout(_sincTienda, 4000);
   // Sin senal y sin copia: este aparato no va a encontrar nada en el area.
   if(!navigator.onLine){
     if(!(S.cacheDatos && S.cacheDatos.length)) _almFallaHoja = true;
@@ -3295,6 +3296,57 @@ function _lotLlenarFormulario(l){
 }
 
 // La cola de fotos avisa aqui cuando una foto de lote ya quedo en Drive
+// La tienda la manda DATOS FIJOS. Si cambio, el aparato se actualiza solo.
+function _sincTienda(){
+  if (!navigator.onLine) return;
+  if (!_redLibre()) { setTimeout(_sincTienda, 2500); return; }
+  var _r;
+  try {
+    _r = google.script.run
+    .withSuccessHandler(function(info){
+      _soltarRed();
+      if (!info) return;
+      var noT  = String(info.noTienda || '').trim();
+      var nomT = String(info.nombreTienda || '').trim();
+      var tipT = String(info.tipoTienda || '').trim();
+      if (!noT && !nomT) return;
+      var antNo  = String(localStorage.getItem('grinc_noTienda') || '').trim();
+      var antNom = String(localStorage.getItem('grinc_nombreTienda') || '').trim();
+      if (noT === antNo && nomT === antNom) {
+        if (tipT) localStorage.setItem('grinc_tipoTienda', tipT);
+        return;
+      }
+      localStorage.setItem('grinc_noTienda', noT);
+      localStorage.setItem('grinc_nombreTienda', nomT);
+      if (tipT) localStorage.setItem('grinc_tipoTienda', tipT);
+      try { $('topSub').textContent = '#' + noT + ' \u00b7 ' + nomT; } catch(e){}
+      // Lo que traia el aparato es de la tienda anterior: se tira
+      S.cacheDatos = null; S.cacheTs = 0;
+      S.baseCat = null; S.baseTs = 0;
+      LOTES.lista = []; LOTES.ts = 0; LOTES.actual = null;
+      try { localStorage.removeItem('grinc_ubicacion'); } catch(e){}
+      try { ALM.guardar('hoja',  { datos: [], ts: 0 }, function(){}); } catch(e){}
+      try { ALM.guardar('lotes', { lista: [], ts: 0 }, function(){}); } catch(e){}
+      alert('CAMBIO LA TIENDA\n\nAntes:  #' + (antNo || '?') + ' ' + (antNom || '') +
+            '\nAhora:  #' + noT + ' ' + nomT +
+            '\n\nSe va a bajar la informacion de esta tienda.');
+      setLoad('Bajando la tienda nueva...');
+      cargarCacheLocal(function(){
+        cargarBaseLocal(function(){
+          hideLoad();
+          try { if (typeof cargarLotes === 'function') cargarLotes(true); } catch(e){}
+          toast('\u2705 Listo: #' + noT + ' ' + nomT, 'ok');
+        }, true);
+      }, true);
+    })
+    .withFailureHandler(function(){ _soltarRed(); });
+    if (typeof _r.getInfoTienda !== 'function') return;
+    _tomarRed();
+    _r.getInfoTienda();
+  } catch(e) { _soltarRed(); }
+}
+window.addEventListener('online', function(){ setTimeout(_sincTienda, 3000); });
+
 function _lotFotoSubida(payload, r){
   if (!payload || !r || !r.ok) return;
   var id = String(payload.idLote || '');
