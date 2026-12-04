@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v50';
+var APP_VER = 'IF-TCH v51';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -151,7 +151,7 @@ window.addEventListener('online', procesaColaFotos);
     + 'getAltasDisponibles,asociarBdcConAlta,getHistorialAsociaciones,guardarPendienteSheet,getPendientes,'
     + 'eliminarPendienteSheet,getBdcPorSupranum,getBdcsDisponiblesViewer,ordenarCargaValidacion,borrarDatosValidacion,'
     + 'guardarPausa,getPausasHoy,'
-    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,sembrarLotes,guardarDatosLote,getDatosLote,'
+    + 'getLotes,guardarConteoLote,crearLote,guardarEtiquetaLote,cerrarLote,reabrirLote,getFotosLote,sembrarLotes,guardarDatosLote,getDatosLote,borrarFotoLote,'
     + 'renombrarFotosPendientes,anunciarMasiva,getSesionesMasiva,cerrarSesionMasiva,limpiarMarcasDuplicados,guardarLote,getBaseCompleta,getHistorialDuplicados,urlDescarga,contarArchivos,meterFaltantesEnValidacion,pintarPostCierre';
   var FN = LISTA.split(',');
   var seq = 0;
@@ -2081,11 +2081,11 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
             <div class="campo-lbl" style="margin-bottom:8px;">FOTOS DEL LOTE</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div>
-                <div id="lot-f-prev1" style="height:100px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
+                <div id="lot-f-prev1" style="height:140px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
                 <button onclick="lotTomarFoto(1)" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Foto 1</button>
               </div>
               <div>
-                <div id="lot-f-prev2" style="height:100px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
+                <div id="lot-f-prev2" style="height:140px;border:2px dashed #dde4ef;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#c3cde0;overflow:hidden;background:#f8fafd;">📷</div>
                 <button onclick="lotTomarFoto(2)" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:9px;background:#2E75B6;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Foto 2</button>
               </div>
             </div>
@@ -3202,20 +3202,51 @@ function _lotPintarAreas(l){
   $('lot-f-total').textContent = 'TOTAL DEL LOTE: ' + (l.total || 0);
 }
 
+function _lotIdDrive(url){
+  var m = String(url || '').match(/\/d\/([^\/]+)/);
+  return (m && m[1]) ? m[1] : '';
+}
+
+function _lotMiniatura(url, num){
+  var id = _lotIdDrive(url);
+  if (!id) return '\ud83d\udcf7';
+  return '<div style="position:relative;width:100%;height:100%;">'
+    + '<a href="' + url + '" target="_blank" style="display:block;width:100%;height:100%;">'
+    + '<img src="https://drive.google.com/thumbnail?id=' + id + '&sz=w400" '
+    + 'style="width:100%;height:100%;object-fit:cover;border-radius:8px;" '
+    + 'onerror="this.parentNode.innerHTML=\'<span style=&quot;font-size:12px;color:#2E75B6;font-weight:700&quot;>\\u2705 Ver foto ' + num + '</span>\'"></a>'
+    + '<button onclick="event.preventDefault();event.stopPropagation();lotBorrarFoto(' + num + ')" '
+    + 'style="position:absolute;top:4px;right:4px;width:28px;height:28px;border:none;border-radius:14px;'
+    + 'background:rgba(192,57,43,.92);color:#fff;font-size:15px;font-weight:800;line-height:1;cursor:pointer;">\u00d7</button>'
+    + '</div>';
+}
+
+function _lotEnCola(b64, num){
+  var txt = navigator.onLine ? '\u23f3 subiendo...' : '\u23f3 sube al volver la se\u00f1al';
+  var img = b64 ? ('<img src="' + b64 + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px;opacity:.65;">') : '';
+  return '<div style="position:relative;width:100%;height:100%;">' + img
+    + '<div style="position:absolute;left:0;right:0;bottom:0;background:rgba(31,78,121,.85);color:#fff;'
+    + 'font-size:10px;font-weight:700;text-align:center;padding:3px 2px;border-radius:0 0 8px 8px;">' + txt + '</div>'
+    + '<button onclick="event.preventDefault();event.stopPropagation();lotBorrarFoto(' + num + ')" '
+    + 'style="position:absolute;top:4px;right:4px;width:28px;height:28px;border:none;border-radius:14px;'
+    + 'background:rgba(192,57,43,.92);color:#fff;font-size:15px;font-weight:800;line-height:1;cursor:pointer;">\u00d7</button>'
+    + '</div>';
+}
+
 function _lotPintarFotos(l){
   var p1 = $('lot-f-prev1'), p2 = $('lot-f-prev2');
-  if (p1) p1.innerHTML = l.foto1 ? '<a href="' + l.foto1 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">\u2705 Ver foto 1</a>' : '\ud83d\udcf7';
-  if (p2) p2.innerHTML = l.foto2 ? '<a href="' + l.foto2 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">\u2705 Ver foto 2</a>' : '\ud83d\udcf7';
+  if (p1) p1.innerHTML = l.foto1 ? _lotMiniatura(l.foto1, 1) : '\ud83d\udcf7';
+  if (p2) p2.innerHTML = l.foto2 ? _lotMiniatura(l.foto2, 2) : '\ud83d\udcf7';
   // Si todavia esta en la cola de este aparato, decirlo
   try {
     ColaFotos.listar(function(items){
       for (var i = 0; i < items.length; i++) {
         var d = items[i].dato || {};
         if (d.accion !== 'fotosLote' || String(d.idLote||'') !== String(l.id)) continue;
-        var el = d.foto1 ? $('lot-f-prev1') : $('lot-f-prev2');
-        if (el) el.innerHTML = navigator.onLine
-          ? '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 subiendo...</span>'
-          : '<span style="font-size:12px;color:#C55A11;font-weight:700;">\u23f3 guardada<br>sube al volver la se\u00f1al</span>';
+        var cual = d.foto1 ? 1 : 2;
+        var el = $('lot-f-prev' + cual);
+        var b64 = d.foto1 || d.foto2 || '';
+        if (el) el.innerHTML = _lotEnCola(b64, cual);
       }
     });
   } catch(e){}
@@ -3539,11 +3570,9 @@ function lotTomarFoto(num){
   inp.onchange = function(){
     var f = inp.files && inp.files[0];
     if (!f) return;
-    var prev = $('lot-f-prev' + num);
-    if (prev) prev.innerHTML = navigator.onLine
-      ? '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 subiendo...</span>'
-      : '<span style="font-size:12px;color:#C55A11;font-weight:700;">\u23f3 guardada<br>sube al volver la se\u00f1al</span>';
     _lotEncoger(f, function(b64){
+      var prev = $('lot-f-prev' + num);
+      if (prev) prev.innerHTML = _lotEnCola(b64, num);
       var cuerpo = {
         accion: 'fotosLote', idLote: l.id,
         foto1: num === 1 ? b64 : '', foto2: num === 2 ? b64 : '',
@@ -3560,6 +3589,30 @@ function lotTomarFoto(num){
     inp.value = '';
   };
   inp.click();
+}
+
+function lotBorrarFoto(num){
+  var l = LOTES.actual;
+  if (!l) return;
+  if (!confirm('\u00bfBorrar la foto ' + num + ' de este lote?')) return;
+  // quitar la que este esperando en la cola de este aparato
+  try {
+    ColaFotos.listar(function(items){
+      for (var i = 0; i < items.length; i++) {
+        var d = items[i].dato || {};
+        if (d.accion !== 'fotosLote' || String(d.idLote||'') !== String(l.id)) continue;
+        var cual = d.foto1 ? 1 : 2;
+        if (cual === num) ColaFotos.borrar(items[i].id, function(){});
+      }
+    });
+  } catch(e){}
+  if (num === 1) l.foto1 = ''; else l.foto2 = '';
+  _lotPintarFotos(l);
+  _lotGuardarCache();
+  try { pintarLotes(); } catch(e){}
+  encolarAccion('borrarFotoLote', [l.id, num], 'BORRAR FOTO ' + num + ' ' + l.id);
+  if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
+  toast('\u2705 Foto ' + num + ' borrada', 'ok');
 }
 
 function _lotEncoger(file, cb){
