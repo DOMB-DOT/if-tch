@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v48';
+var APP_VER = 'IF-TCH v49';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -107,6 +107,11 @@ function procesaColaFotos(){
     _enviarFotosPOST(it.dato).then(function(res){
       if (res && res.ok) {
         ColaFotos.borrar(it.id, function(){
+          try {
+            if (it.dato && it.dato.accion === 'fotosLote' && typeof _lotFotoSubida === 'function') {
+              _lotFotoSubida(it.dato, res.r);
+            }
+          } catch(eFL) {}
           _fotosEnVuelo = false;
           if (typeof S !== 'undefined') S.redOcupada = false;
           _fotosPend = Math.max(_fotosPend - 1, 0);
@@ -3199,8 +3204,21 @@ function _lotPintarAreas(l){
 
 function _lotPintarFotos(l){
   var p1 = $('lot-f-prev1'), p2 = $('lot-f-prev2');
-  if (p1) p1.innerHTML = l.foto1 ? '<a href="' + l.foto1 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 1</a>' : '📷';
-  if (p2) p2.innerHTML = l.foto2 ? '<a href="' + l.foto2 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">✅ Ver foto 2</a>' : '📷';
+  if (p1) p1.innerHTML = l.foto1 ? '<a href="' + l.foto1 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">\u2705 Ver foto 1</a>' : '\ud83d\udcf7';
+  if (p2) p2.innerHTML = l.foto2 ? '<a href="' + l.foto2 + '" target="_blank" style="font-size:13px;color:#2E75B6;font-weight:700;">\u2705 Ver foto 2</a>' : '\ud83d\udcf7';
+  // Si todavia esta en la cola de este aparato, decirlo
+  try {
+    ColaFotos.listar(function(items){
+      for (var i = 0; i < items.length; i++) {
+        var d = items[i].dato || {};
+        if (d.accion !== 'fotosLote' || String(d.idLote||'') !== String(l.id)) continue;
+        var el = d.foto1 ? $('lot-f-prev1') : $('lot-f-prev2');
+        if (el) el.innerHTML = navigator.onLine
+          ? '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 subiendo...</span>'
+          : '<span style="font-size:12px;color:#C55A11;font-weight:700;">\u23f3 guardada<br>sube al volver la se\u00f1al</span>';
+      }
+    });
+  } catch(e){}
 }
 
 function _lotLlenarFormulario(l){
@@ -3243,6 +3261,27 @@ function _lotLlenarFormulario(l){
     _tomarRed();
     _r.getDatosLote(idPide);
   } catch(e) { _soltarRed(); }
+}
+
+// La cola de fotos avisa aqui cuando una foto de lote ya quedo en Drive
+function _lotFotoSubida(payload, r){
+  if (!payload || !r || !r.ok) return;
+  var id = String(payload.idLote || '');
+  var urls = r.urls || [];
+  var cual = payload.foto1 ? 1 : 2;
+  var url = (cual === 1) ? (urls[0] || '') : (urls[urls.length - 1] || '');
+  if (!url) return;
+  for (var i = 0; i < (LOTES.lista || []).length; i++) {
+    if (LOTES.lista[i].id !== id) continue;
+    if (cual === 1) LOTES.lista[i].foto1 = url; else LOTES.lista[i].foto2 = url;
+    _lotGuardarCache();
+    if (LOTES.actual && LOTES.actual.id === id) {
+      if (cual === 1) LOTES.actual.foto1 = url; else LOTES.actual.foto2 = url;
+      _lotPintarFotos(LOTES.actual);
+    }
+    try { pintarLotes(); } catch(e){}
+    return;
+  }
 }
 
 function _lotPonerExtra(d){
@@ -3475,7 +3514,9 @@ function lotTomarFoto(num){
     var f = inp.files && inp.files[0];
     if (!f) return;
     var prev = $('lot-f-prev' + num);
-    if (prev) prev.innerHTML = '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 en cola</span>';
+    if (prev) prev.innerHTML = navigator.onLine
+      ? '<span style="font-size:12px;color:#2E75B6;font-weight:700;">\u23f3 subiendo...</span>'
+      : '<span style="font-size:12px;color:#C55A11;font-weight:700;">\u23f3 guardada<br>sube al volver la se\u00f1al</span>';
     _lotEncoger(f, function(b64){
       var cuerpo = {
         accion: 'fotosLote', idLote: l.id,
