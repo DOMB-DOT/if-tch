@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v49';
+var APP_VER = 'IF-TCH v50';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -3322,9 +3322,6 @@ function lotGuardarDatos(){
   $('lot-f-desc').textContent = desc;
   $('lot-f-sub').textContent = [data.marca, data.modelo, ubic].filter(function(x){ return x; }).join(' \u00b7 ');
   _lotGuardarCache();
-  var _hay = false;
-  try { _hay = (window.__API_FN && window.__API_FN.indexOf('guardarDatosLote') >= 0); } catch(e){}
-  if (!_hay) { alert('Falta actualizar el Apps Script.\n\nPega el bloque 8 y vuelve a implementar la version.'); return; }
   encolarAccion('guardarDatosLote', [l.id, data, _lotFolio()], 'DATOS LOTE ' + l.id);
   toast('\u2705 Datos guardados', 'ok');
   if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
@@ -3398,12 +3395,41 @@ function lotGuardarEtiqueta(){
   if (navigator.onLine) setTimeout(procesaColaAcciones, 60);
 }
 
+// Igual que en el servidor: mete el total dentro de la descripcion
+function _lotDescConTotal(desc, total){
+  var d = String(desc || '').trim();
+  var nn = String(parseInt(total) || 0);
+  if (!d) return d;
+  var m = d.match(/^(LOTE\s+DE\s+)\(\s*\d*\s*\)\s*(.*)$/i);
+  if (m) return m[1] + nn + ' ' + m[2];
+  m = d.match(/^(LOTE\s+DE\s+)\d+\s+(.*)$/i);
+  if (m) return m[1] + nn + ' ' + m[2];
+  m = d.match(/^(LOTE\s+)\d+\s+(.*)$/i);
+  if (m) return m[1] + nn + ' ' + m[2];
+  m = d.match(/^(LOTE\s+DE\s+)(.*)$/i);
+  if (m) return m[1] + nn + ' ' + m[2];
+  m = d.match(/^(LOTE\s+)(.*)$/i);
+  if (m) return m[1] + nn + ' ' + m[2];
+  return d;
+}
+
 function lotCerrarLote(){
   var l = LOTES.actual;
   if (!l) return;
-  if (!l.total || l.total <= 0) { toast('⚠️ Este lote no tiene nada contado', 'err'); return; }
-  if (!navigator.onLine) { toast('⚠️ Cerrar un lote necesita señal', 'err'); return; }
-  if (!confirm('Cerrar ' + l.id + ' con ' + l.total + ' piezas.\n\nLa descripción en IF BDC va a quedar con ese total.\n\n¿Seguro?')) return;
+  if (!l.total || l.total <= 0) { toast('\u26a0\ufe0f Este lote no tiene nada contado', 'err'); return; }
+  var _nueva = _lotDescConTotal(l.descripcion, l.total);
+  if (!confirm('Cerrar ' + l.id + ' con ' + l.total + ' piezas.\n\nAntes:  ' + l.descripcion + '\nAhora:  ' + _nueva + '\n\n\u00bfSeguro?')) return;
+  if (!navigator.onLine) {
+    l.status = 'CERRADO'; l.descripcion = _nueva;
+    $('lot-f-desc').textContent = _nueva;
+    $('lot-f-id').textContent = l.id + '  \ud83d\udd12 CERRADO';
+    sv('lot-f-desc-edit', _nueva);
+    _lotGuardarCache();
+    encolarAccion('cerrarLote', [l.id, _lotFolio()], 'CERRAR ' + l.id);
+    try { pintarLotes(); } catch(e){}
+    alert('LOTE CERRADO SIN SENAL\n\n' + l.id + '\nAhora dice:  ' + _nueva + '\n\nSe manda al servidor en cuanto vuelva la senal.');
+    return;
+  }
   if (!_redLibre()) { setTimeout(lotCerrarLote, 1200); return; }
   setLoad('Cerrando lote...');
   _tomarRed();
