@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v47';
+var APP_VER = 'IF-TCH v48';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -2015,38 +2015,6 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
             <div class="campo-wrap"><div class="campo-lbl">INV ANT</div>
               <input type="text" id="lot-f-invant" class="campo-edit" placeholder="Anterior..."></div>
           </div>
-          <div class="campo-wrap"><div class="campo-lbl">Descripción <span class="req">*</span></div>
-            <input type="text" id="lot-f-desc-edit" class="campo-edit" placeholder="Descripción..."
-              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
-          <div class="campos-2">
-            <div class="campo-wrap"><div class="campo-lbl">Marca</div>
-              <input type="text" id="lot-f-marca" class="campo-edit" placeholder="S/MCA"></div>
-            <div class="campo-wrap"><div class="campo-lbl">Modelo</div>
-              <input type="text" id="lot-f-modelo" class="campo-edit" placeholder="S/MOD"></div>
-          </div>
-          <div class="campo-wrap"><div class="campo-lbl">Serie</div>
-            <input type="text" id="lot-f-serie" class="campo-edit" placeholder="S/SER" list="lot-serie-opts">
-            <datalist id="lot-serie-opts"><option value="S/SER"></option></datalist></div>
-          <div class="campo-wrap"><div class="campo-lbl">Color</div>
-            <input type="text" id="lot-f-color" class="campo-edit" placeholder="Color..."></div>
-          <div class="campos-2">
-            <div class="campo-wrap"><div class="campo-lbl">Alto</div><input type="text" id="lot-f-alto" class="campo-edit"></div>
-            <div class="campo-wrap"><div class="campo-lbl">Ancho</div><input type="text" id="lot-f-ancho" class="campo-edit"></div>
-            <div class="campo-wrap"><div class="campo-lbl">Largo</div><input type="text" id="lot-f-largo" class="campo-edit"></div>
-          </div>
-          <div class="campo-wrap"><div class="campo-lbl">Ubicación del lote <span class="req">*</span></div>
-            <input type="text" id="lot-f-ubic" class="campo-edit" placeholder="Ubicación en IF BDC..."
-              oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
-          <div class="campo-wrap"><div class="campo-lbl">Estado físico <span class="req">*</span></div>
-            <select id="lot-f-estado" class="campo-edit" onchange="lotEstadoHint()"></select>
-            <div id="lot-f-estadoHint" style="font-size:11px;color:var(--gris);margin-top:3px;"></div>
-          </div>
-          <div class="campo-wrap"><div class="campo-lbl">Apreciación</div>
-            <select id="lot-f-apre" class="campo-edit"></select></div>
-          <div class="campo-wrap"><div class="campo-lbl">Observaciones</div>
-            <input type="text" id="lot-f-obs" class="campo-edit" placeholder="Opcional..."></div>
-          <button onclick="lotGuardarDatos()" style="width:100%;height:50px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:14px;">GUARDAR DATOS DEL LOTE</button>
-
           <div style="border-top:1px solid #e6ecf5;padding-top:12px;">
             <div class="campo-wrap"><div class="campo-lbl">Área donde estás contando <span class="req">*</span></div>
               <input type="text" id="lot-f-area" class="campo-edit" placeholder="Área / zona..." autocomplete="off"
@@ -2069,6 +2037,40 @@ Primero descarga los archivos que quieras mandar. Las ligas se van juntando aqui
           </div>
 
           <div id="lot-f-areas" style="margin-top:14px;"></div>
+            <div style="border-top:1px solid #e6ecf5;margin-top:14px;padding-top:12px;">
+              <div class="campo-lbl" style="margin-bottom:10px;">DATOS DEL LOTE</div>
+            <div class="campo-wrap"><div class="campo-lbl">Descripción <span class="req">*</span></div>
+              <input type="text" id="lot-f-desc-edit" class="campo-edit" placeholder="Descripción..."
+                oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+            <div class="campos-2">
+              <div class="campo-wrap"><div class="campo-lbl">Marca</div>
+                <input type="text" id="lot-f-marca" class="campo-edit" placeholder="S/MCA"></div>
+              <div class="campo-wrap"><div class="campo-lbl">Modelo</div>
+                <input type="text" id="lot-f-modelo" class="campo-edit" placeholder="S/MOD"></div>
+            </div>
+            <div class="campo-wrap"><div class="campo-lbl">Serie</div>
+              <input type="text" id="lot-f-serie" class="campo-edit" placeholder="S/SER" list="lot-serie-opts">
+              <datalist id="lot-serie-opts"><option value="S/SER"></option></datalist></div>
+            <div class="campo-wrap"><div class="campo-lbl">Color</div>
+              <input type="text" id="lot-f-color" class="campo-edit" placeholder="Color..."></div>
+            <div class="campos-2">
+              <div class="campo-wrap"><div class="campo-lbl">Alto</div><input type="text" id="lot-f-alto" class="campo-edit"></div>
+              <div class="campo-wrap"><div class="campo-lbl">Ancho</div><input type="text" id="lot-f-ancho" class="campo-edit"></div>
+              <div class="campo-wrap"><div class="campo-lbl">Largo</div><input type="text" id="lot-f-largo" class="campo-edit"></div>
+            </div>
+            <div class="campo-wrap"><div class="campo-lbl">Ubicación del lote <span class="req">*</span></div>
+              <input type="text" id="lot-f-ubic" class="campo-edit" placeholder="Ubicación en IF BDC..."
+                oninput="this.value=this.value.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();"></div>
+            <div class="campo-wrap"><div class="campo-lbl">Estado físico <span class="req">*</span></div>
+              <select id="lot-f-estado" class="campo-edit" onchange="lotEstadoHint()"></select>
+              <div id="lot-f-estadoHint" style="font-size:11px;color:var(--gris);margin-top:3px;"></div>
+            </div>
+            <div class="campo-wrap"><div class="campo-lbl">Apreciación</div>
+              <select id="lot-f-apre" class="campo-edit"></select></div>
+            <div class="campo-wrap"><div class="campo-lbl">Observaciones</div>
+              <input type="text" id="lot-f-obs" class="campo-edit" placeholder="Opcional..."></div>
+            <button onclick="lotGuardarDatos()" style="width:100%;height:50px;border:none;border-radius:10px;background:var(--azulM);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:14px;">GUARDAR DATOS DEL LOTE</button>
+            </div>
 
           <div style="border-top:1px solid #e6ecf5;margin-top:14px;padding-top:12px;">
             <div class="campo-lbl" style="margin-bottom:8px;">FOTOS DEL LOTE</div>
@@ -3213,7 +3215,7 @@ function _lotLlenarFormulario(l){
   if (_se) {
     if (!_se.options.length && S.cat && S.cat.estados) {
       fillSel('lot-f-estado', S.cat.estados);
-      _se.insertBefore(new Option('\u2014 escoge \u2014',''), _se.firstChild);
+      if (_se.options.length) _se.options[0].text = '\u2014 escoge el estado \u2014';
     }
     _se.value = (l.estado === 0 || l.estado === '0') ? '0' : (l.estado || '');
     lotEstadoHint();
@@ -3221,7 +3223,7 @@ function _lotLlenarFormulario(l){
   var _sa = $('lot-f-apre');
   if (_sa && !_sa.options.length && S.cat && S.cat.apreciaciones) {
     fillSel('lot-f-apre', S.cat.apreciaciones);
-    _sa.insertBefore(new Option('',''), _sa.firstChild);
+    if (_sa.options.length) _sa.options[0].text = '\u2014 opcional \u2014';
   }
   // serie, color, medidas y apreciacion viven en IF BDC
   if (l._extra) { _lotPonerExtra(l._extra); return; }
