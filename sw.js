@@ -1,15 +1,30 @@
-// ===== Service Worker · IF TCH v26 =====
+// ===== Service Worker · IF TCH =====
 // Guarda la app en el aparato para que abra sin senal,
 // pero SIEMPRE intenta traer la version nueva primero.
 // Las llamadas a script.google.com nunca se guardan.
 
-var CACHE = 'iftch-v40';
+var CACHE = 'iftch-v42';
 var ARCHIVOS = ['./', './index.html', './manifest.json'];
+
+// Las imagenes de los hitos viven en su PROPIA caja, que no se borra
+// al subir de version. Asi se bajan una sola vez en la vida del aparato.
+var CACHE_IMG = 'iftch-img-v1';
+var IMAGENES = ['./h50.webp','./h100.webp','./h150.webp','./h200.webp',
+                './h250.webp','./h300.webp','./h350.webp','./h400.webp'];
 
 self.addEventListener('install', function(e){
   self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE).then(function(c){ return c.addAll(ARCHIVOS); }).catch(function(){})
+    caches.open(CACHE).then(function(c){ return c.addAll(ARCHIVOS); })
+    .catch(function(){})
+    .then(function(){
+      return caches.open(CACHE_IMG).then(function(ci){
+        // una por una: si una falla, no tumba a las demas
+        return Promise.all(IMAGENES.map(function(u){
+          return ci.match(u).then(function(hit){ return hit ? null : ci.add(u).catch(function(){}); });
+        }));
+      }).catch(function(){});
+    })
   );
 });
 
@@ -17,7 +32,7 @@ self.addEventListener('activate', function(e){
   e.waitUntil(
     caches.keys().then(function(nombres){
       return Promise.all(nombres.map(function(n){
-        if (n !== CACHE) return caches.delete(n);
+        if (n !== CACHE && n !== CACHE_IMG) return caches.delete(n);
       }));
     }).then(function(){ return self.clients.claim(); })
   );
@@ -63,13 +78,17 @@ self.addEventListener('fetch', function(e){
     return;
   }
 
+  // imagenes de hitos: primero la caja propia, y si no estan se guardan ahi
+  var esHito = /\/h\d+\.webp$/.test(url.pathname);
+  var cajaDestino = esHito ? CACHE_IMG : CACHE;
+
   e.respondWith(
     caches.match(e.request).then(function(hit){
       if (hit) return hit;
       return fetch(e.request).then(function(resp){
         if (resp && resp.status === 200) {
           var copia = resp.clone();
-          caches.open(CACHE).then(function(c){ c.put(e.request, copia); }).catch(function(){});
+          caches.open(cajaDestino).then(function(c){ c.put(e.request, copia); }).catch(function(){});
         }
         return resp;
       }).catch(function(){

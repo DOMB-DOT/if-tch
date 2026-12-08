@@ -10,7 +10,7 @@
 <!-- ===== PUENTE JSONP + FOTOS INSTANTANEAS  ·  IF TCH v37 ===== -->
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbxmYUBtmaCjuIZq6IWtLneUdiXXrqYCRXkVNWZQPN6GqETTHQTkzCX2XSDLnvph9ISe1w/exec';
-var APP_VER = 'IF-TCH v53';
+var APP_VER = 'IF-TCH v55';
 var FOTO_MAX_PX = 1024;
 var FOTO_CALIDAD = 0.60;
 
@@ -636,6 +636,10 @@ select,option{color-scheme:light;}
 /* RECONOCIMIENTOS */
 .reconocimiento-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8888;display:flex;align-items:flex-start;justify-content:center;padding:16px;padding-top:20px;overflow-y:auto;animation:fadeIn .3s;}
 .reconocimiento-overlay.hidden{display:none;}
+#reconEmblema svg{animation:reconPulso 1.8s ease-in-out infinite;}
+#reconEmblema img{animation:reconEntra .45s ease-out;}
+@keyframes reconEntra{0%{transform:scale(.82);opacity:0;}100%{transform:scale(1);opacity:1;}}
+@keyframes reconPulso{0%,100%{transform:scale(1);}50%{transform:scale(1.05);}}
 .reconocimiento-card{background:#fff;border-radius:20px;padding:24px 20px;text-align:center;max-width:320px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.3);max-height:90vh;overflow-y:auto;}
 .reconocimiento-emoji{font-size:72px;line-height:1;margin-bottom:12px;animation:bounceIn .5s;}
 .reconocimiento-titulo{font-size:22px;font-weight:800;margin-bottom:8px;}
@@ -4802,43 +4806,129 @@ function capturarFrame(){ capturarFrameGenerico('e-invAct','camaraWrap','camaraV
 function cerrarCamara(){ cerrarCamaraGenerico('camaraWrap','camaraVideo','camaraStatus'); }
 
 // ── SISTEMA DE RECONOCIMIENTOS ────────────────────────────────
+// ── IMAGENES DE LOS HITOS ──
+// Son archivos aparte (carpeta img/). El Service Worker se los guarda al
+// aparato UNA sola vez, en su propia caja, y no se vuelven a bajar aunque
+// suba la version. Por eso abrir la app no se hace mas lento.
+var HITOS_IMG = {
+  '50' : './h50.webp',
+  '100': './h100.webp',
+  '150': './h150.webp',
+  '200': './h200.webp',
+  '250': './h250.webp',
+  '300': './h300.webp',
+  '350': './h350.webp',
+  '400': './h400.webp'
+};
+// Se las baja solo, sin prisa, 8 segundos despues de arrancar, para que ya
+// esten en el aparato cuando alguien llegue a un hito sin senal.
+function _precargarHitos(){
+  if (!navigator.onLine) return;
+  var ks = Object.keys(HITOS_IMG), i = 0;
+  (function sig(){
+    if (i >= ks.length) return;
+    var im = new Image();
+    im.onload = im.onerror = function(){ i++; setTimeout(sig, 150); };
+    im.src = HITOS_IMG[ks[i]];
+  })();
+}
+setTimeout(_precargarHitos, 8000);
+window.addEventListener('online', function(){ setTimeout(_precargarHitos, 5000); });
+
 const RECONOCIMIENTOS = [
-  {en:50,  emoji:'🎯',titulo:'¡Buen comienzo!', color:'#1a237e',
-   img:'https://e7.pngegg.com/pngimages/879/237/png-clipart-dragon-ball-z-son-goku-goku-gohan-vegeta-dragon-ball-z-ultimate-tenkaichi-goku-boy-fictional-character-thumbnail.png',
-   nivel:'BASE',
-   msg:'Llevas 50 activos hoy. Vas por buen camino, sigue asi!',
-   btn:'¡Seguir capturando!'},
-  {en:100, emoji:'⚡',titulo:'¡Super Saiyajin!', color:'#F9A825',
-   img:'https://www.pngitem.com/pimgs/m/48-484496_super-saiyan-png-goku-super-saiyan-1-transparent.png',
-   nivel:'SSJ1',
-   msg:'Excelente ritmo! Ya llevas 100 activos. Estas a 50 del minimo diario!',
+  {en:50,  emoji:'🐾', titulo:'¡Cachorro Jaguar!', color:'#F2A200',
+   img:HITOS_IMG['50'], aura:1, nivel:'CACHORRO',
+   msg:'Primeros pasos. Ya empezaste: llevas 50 activos hoy.',
+   btn:'¡Vamos con todo!'},
+  {en:100, emoji:'🔥', titulo:'¡Guerrero en Entrenamiento!', color:'#A0522D',
+   img:HITOS_IMG['100'], aura:2, nivel:'ENTRENAMIENTO',
+   msg:'Ya agarras ritmo. 100 activos y estas a 50 del minimo diario.',
    btn:'¡Vamos por mas!'},
-  {en:150, emoji:'⚡⚡',titulo:'¡Super Saiyajin 2!', color:'#FFD600',
-   img:'https://i.pinimg.com/736x/ee/5a/71/ee5a71c7ddf8647bd280e66cde3e1abd.jpg',
-   nivel:'SSJ2',
-   msg:'Alcanzaste el minimo diario de 150 activos! Cualquier activo adicional es un plus.',
+  {en:150, emoji:'🤼', titulo:'¡Guerrero Luchador!', color:'#C9A227',
+   img:HITOS_IMG['150'], aura:4, nivel:'LUCHADOR',
+   msg:'Ya peleas de verdad. Alcanzaste el minimo diario de 150 activos.',
    btn:'¡A por el bonus!'},
-  {en:200, emoji:'💥',titulo:'¡Super Saiyajin 3!', color:'#FF6F00',
-   img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSOgLH8NXa6rAZbxlBY0MoU4M-YQdn-G9SurQ&s',
-   nivel:'SSJ3',
-   msg:'Sobresaliente! Llevas 200 activos. Muy por encima del estandar diario.',
+  {en:200, emoji:'🦅', titulo:'¡Guerrero Aguila!', color:'#00838F',
+   img:HITOS_IMG['200'], aura:6, nivel:'AGUILA',
+   msg:'Ya vuelas alto. 200 activos, muy por encima del estandar diario.',
    btn:'¡Seguir sumando!'},
-  {en:250, emoji:'🔴',titulo:'¡Super Saiyajin Dios!', color:'#b71c1c',
-   img:'https://static.wikia.nocookie.net/dragonball/images/0/00/Atadura_divina_aura_artwork_Dokkan.png/revision/latest?cb=20191018184002&path-prefix=es',
-   nivel:'SSG',
-   msg:'250 activos! Eres todo un profesional del inventario. GRINC te reconoce.',
+  {en:250, emoji:'⚔️', titulo:'¡Guerrero Elite!', color:'#1565C0',
+   img:HITOS_IMG['250'], aura:8, nivel:'ELITE',
+   msg:'Ya eres de los fuertes. 250 activos en un dia. GRINC te reconoce.',
    btn:'¡A por el record!'},
-  {en:300, emoji:'💙',titulo:'¡Super Saiyajin Blue!', color:'#0288d1',
-   img:'https://i.pinimg.com/736x/5d/d1/3a/5dd13a92c2e1990e4e51402d74844f85.jpg',
-   nivel:'SSGSS',
-   msg:'300 activos en un dia! Esto es historia. Eres la referencia del equipo.',
+  {en:300, emoji:'🐍', titulo:'¡Maestro!', color:'#C62828',
+   img:HITOS_IMG['300'], aura:10, nivel:'MAESTRO',
+   msg:'Ya enseñas a otros. 300 activos: eres la referencia del equipo.',
    btn:'¡Imparable!'},
+  {en:350, emoji:'🏆', titulo:'¡Leyenda!', color:'#8B6914',
+   img:HITOS_IMG['350'], aura:11, nivel:'LEYENDA',
+   msg:'Ya eres historia. 350 activos en un dia. Pocos han llegado aqui.',
+   btn:'¡Nadie te alcanza!'},
+  {en:400, emoji:'☀️', titulo:'¡Dios Quetzalcoatl!', color:'#D4A017',
+   img:HITOS_IMG['400'], aura:12, nivel:'QUETZALCOATL',
+   msg:'Llegaste a la cima. 400 activos. Tu nombre se queda en GRINC.',
+   btn:'¡Eres leyenda!'},
 ];
 
 // Hitos ya mostrados — persiste en localStorage para no repetir entre recargas
 const _reconMostrados = new Set(
   JSON.parse(localStorage.getItem('grinc_reconMostrados')||'[]')
 );
+
+// ── EMBLEMA DE NIVEL ─ lo dibuja el aparato, no se baja de internet ──
+function _reconOscuro(hex){
+  var h = String(hex||'#1a237e').replace('#','');
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  if (isNaN(r)||isNaN(g)||isNaN(b)) return '#0d1b4a';
+  function dos(x){ var v = Math.max(0, Math.round(x*0.45)).toString(16); return v.length<2 ? '0'+v : v; }
+  return '#' + dos(r) + dos(g) + dos(b);
+}
+var _reconSeq = 0;
+function _reconEmblema(color, nivel, aura){
+  var n = aura; if (!n || n < 1) n = 1; if (n > 12) n = 12;
+  var osc = _reconOscuro(color);
+  var uid = 'rg' + (++_reconSeq);
+  var S = [];
+  S.push('<svg viewBox="0 0 200 200" width="150" height="150" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:4px auto 0;overflow:visible;">');
+  S.push('<defs><radialGradient id="' + uid + '">');
+  S.push('<stop offset="0%" stop-color="#ffffff"/>');
+  S.push('<stop offset="42%" stop-color="' + color + '"/>');
+  S.push('<stop offset="100%" stop-color="' + osc + '"/>');
+  S.push('</radialGradient></defs>');
+  // rayos de energia: mas nivel, mas rayos y mas largos
+  var picos = 10 + n * 3;
+  var i, a, y2, gruesa, op;
+  for (i = 0; i < picos; i++) {
+    a = (360 / picos) * i;
+    gruesa = (i % 2 === 0);
+    y2 = gruesa ? (34 - n * 2) : 20;
+    S.push('<line x1="100" y1="58" x2="100" y2="' + y2 + '" stroke="' + color + '" stroke-width="' + (gruesa ? 4 : 2) + '" stroke-linecap="round" opacity="' + (gruesa ? 0.9 : 0.45) + '" transform="rotate(' + a.toFixed(1) + ' 100 100)"/>');
+  }
+  // anillos de aura
+  var anillos = 1 + Math.floor(n / 3);
+  for (i = 0; i < anillos; i++) {
+    S.push('<circle cx="100" cy="100" r="' + (50 + i * 6) + '" fill="none" stroke="' + color + '" stroke-width="' + (2.5 - i * 0.4) + '" opacity="' + (0.55 - i * 0.12) + '"/>');
+  }
+  // nucleo
+  S.push('<circle cx="100" cy="100" r="44" fill="url(#' + uid + ')"/>');
+  S.push('<circle cx="100" cy="100" r="44" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.65"/>');
+  S.push('<ellipse cx="86" cy="82" rx="16" ry="10" fill="#ffffff" opacity="0.30" transform="rotate(-28 86 82)"/>');
+  // clave del nivel adentro
+  var txt = String(nivel || '');
+  var tam = txt.length <= 3 ? 23 : (txt.length === 4 ? 19 : 15);
+  S.push('<text x="100" y="100" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,Arial,sans-serif" font-size="' + tam + '" font-weight="800" fill="#ffffff" letter-spacing="1">' + txt + '</text>');
+  S.push('</svg>');
+  return S.join('');
+}
+
+var _reconActual = null;
+function _reconSinImagen(el){
+  try {
+    var r = _reconActual || {};
+    el.parentNode.innerHTML = _reconEmblema(r.color || '#1a237e', r.nivel || '', r.aura || 6);
+  } catch(e) { try { el.style.display = 'none'; } catch(e2){} }
+}
 
 function verificarReconocimiento(totalHoy){
   var hitoAMostrar = null;
@@ -4863,32 +4953,35 @@ function mostrarReconocimiento(r, total){
   $('reconMsg').textContent     = r.msg;
   $('reconBtn').textContent     = r.btn;
   $('reconBtn').style.background= r.color;
-  // Imagen Saiyajin
-  let imgEl = document.getElementById('reconImgSaiyajin');
-  if(!imgEl){
-    imgEl = document.createElement('img');
-    imgEl.id = 'reconImgSaiyajin';
-    imgEl.style.cssText = 'width:140px;height:200px;object-fit:contain;margin:8px auto;display:block;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4));';
-    const card = document.querySelector('.reconocimiento-card');
-    const countEl = $('reconCount');
-    card.insertBefore(imgEl, countEl);
+  // Imagen del hito. Si el aparato todavia no la tiene, se dibuja el
+  // emblema de respaldo: nunca queda el cuadrito roto.
+  _reconActual = r;
+  var embEl = document.getElementById('reconEmblema');
+  if (!embEl) {
+    embEl = document.createElement('div');
+    embEl.id = 'reconEmblema';
+    var card = document.querySelector('.reconocimiento-card');
+    card.insertBefore(embEl, $('reconCount'));
   }
-  if(r.img){
-    imgEl.src = r.img;
-    imgEl.style.display = 'block';
-    const nivelEl = document.getElementById('reconNivel');
-    if(!nivelEl){
-      const nv = document.createElement('div');
-      nv.id = 'reconNivel';
-      nv.style.cssText = 'font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;';
-      nv.style.color = r.color;
-      imgEl.parentNode.insertBefore(nv, imgEl.nextSibling);
-    }
-    document.getElementById('reconNivel').textContent = 'NIVEL: ' + (r.nivel||'');
-    document.getElementById('reconNivel').style.color = r.color;
+  if (r.img) {
+    embEl.innerHTML = '<img src="' + r.img + '" alt="" onerror="_reconSinImagen(this)" '
+      + 'style="max-width:100%;max-height:220px;width:auto;height:auto;'
+      + 'object-fit:contain;display:block;margin:2px auto 0;">';
   } else {
-    imgEl.style.display = 'none';
+    embEl.innerHTML = _reconEmblema(r.color, r.nivel, r.aura);
   }
+  embEl.style.display = 'block';
+  // la imagen ya trae el nivel: el emoji gigante de arriba estorba
+  if ($('reconEmoji')) $('reconEmoji').style.display = 'none';
+  var nivelEl = document.getElementById('reconNivel');
+  if (!nivelEl) {
+    nivelEl = document.createElement('div');
+    nivelEl.id = 'reconNivel';
+    nivelEl.style.cssText = 'font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin:4px 0 2px;';
+    embEl.parentNode.insertBefore(nivelEl, embEl.nextSibling);
+  }
+  nivelEl.textContent = 'NIVEL: ' + (r.nivel || '');
+  nivelEl.style.color = r.color;
   $('reconocimientoOverlay').classList.remove('hidden');
 }
 
